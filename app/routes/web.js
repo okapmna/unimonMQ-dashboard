@@ -41,8 +41,10 @@ router.post('/login', AuthController.handleLogin);
 router.get('/logout', AuthController.logout);
 
 // Protected Routes (Web)
-router.get('/dashboard', checkWebAuth, DeviceController.getDashboard);
-router.post('/dashboard', checkWebAuth, DeviceController.handleDashboardPost);
+router.get('/dashboard', checkWebAuth, (req, res) => DeviceController.getDashboard(req, res));
+router.post('/dashboard', checkWebAuth, (req, res) => DeviceController.handleDashboardPost(req, res, '/dashboard'));
+router.get('/devices', checkWebAuth, (req, res) => DeviceController.getManageDevices(req, res));
+router.post('/devices', checkWebAuth, (req, res) => DeviceController.handleDashboardPost(req, res, '/devices'));
 router.post('/devices/:id/share', checkWebAuth, DeviceController.shareDevice);
 router.delete('/devices/:id/share/:userId', checkWebAuth, DeviceController.unshareDevice);
 router.get('/devices/:id/users', checkWebAuth, DeviceController.getDeviceUsers);

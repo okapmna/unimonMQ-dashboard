@@ -13,33 +13,38 @@ async function generateDeviceId() {
 }
 
 class DeviceController {
+    async getUserDevicesProcessed(username) {
+        const [devices] = await pool.query(`
+            SELECT d.*, du.role
+            FROM device d
+            JOIN device_user du ON d.device_id = du.device_id
+            JOIN user u ON du.user_id = u.user_id
+            WHERE u.user_name = ?
+            ORDER BY d.device_id DESC
+        `, [username]);
+
+        const fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><path d="M12 2v20"/><path d="M2 12h20"/></svg>';
+
+        return devices.map(device => {
+            const dashConfig = getDashboardConfig(device);
+            const typeConfig = matchDeviceConfig(device.device_type);
+
+            return {
+                ...device,
+                id_val: device.device_id,
+                primary_key: 'device_id',
+                displayName: device.device_name || device.device_type,
+                link: dashConfig ? dashConfig.link : '#',
+                badge_color: dashConfig ? dashConfig.badge_color : 'bg-gray-100 text-gray-600',
+                current_icon: dashConfig ? dashConfig.icon : fallbackIcon,
+                filterType: typeConfig ? typeConfig.filterType : 'other',
+            };
+        });
+    }
+
     async getDashboard(req, res) {
         try {
-            const [devices] = await pool.query(`
-                SELECT d.*, du.role
-                FROM device d
-                JOIN device_user du ON d.device_id = du.device_id
-                JOIN user u ON du.user_id = u.user_id
-                WHERE u.user_name = ?
-                ORDER BY d.device_id DESC
-            `, [req.session.username]);
-
-            const processedDevices = devices.map(device => {
-                const dashConfig = getDashboardConfig(device);
-                const typeConfig = matchDeviceConfig(device.device_type);
-                const fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><path d="M12 2v20"/><path d="M2 12h20"/></svg>';
-
-                return {
-                    ...device,
-                    id_val: device.device_id,
-                    primary_key: 'device_id',
-                    displayName: device.device_name || device.device_type,
-                    link: dashConfig ? dashConfig.link : '#',
-                    badge_color: dashConfig ? dashConfig.badge_color : 'bg-gray-100 text-gray-600',
-                    current_icon: dashConfig ? dashConfig.icon : fallbackIcon,
-                    filterType: typeConfig ? typeConfig.filterType : 'other',
-                };
-            });
+            const processedDevices = await this.getUserDevicesProcessed(req.session.username);
 
             res.render('dashboard', {
                 page_title: 'UNIMQ - Dashboard',
@@ -55,7 +60,26 @@ class DeviceController {
         }
     }
 
-    async handleDashboardPost(req, res) {
+    async getManageDevices(req, res) {
+        try {
+            const processedDevices = await this.getUserDevicesProcessed(req.session.username);
+
+            res.render('devices', {
+                page_title: 'UNIMQ - Kelola Perangkat',
+                body_class: 'bg-cream-bg text-dark-text min-h-screen font-sans selection:bg-accent-green selection:text-white pb-20',
+                username: req.session.username,
+                devices: processedDevices,
+                deviceTypeFilters: getDeviceTypesForFilter(),
+                deviceTypeOptions: getDeviceTypeOptions(),
+            });
+        } catch (e) {
+            console.error(e);
+            res.send('Error loading devices page');
+        }
+    }
+
+    async handleDashboardPost(req, res, defaultRedirect = '/dashboard') {
+        const redirectTo = req.body.redirect_to === '/devices' ? '/devices' : defaultRedirect;
         try {
             const id_pemilik = req.session.user_id;
             
@@ -80,7 +104,7 @@ class DeviceController {
                 );
                 if (ownerCheck.length === 0) {
                     req.session.toast = { type: 'error', message: 'Hanya owner yang bisa edit device!' };
-                    return res.redirect('/dashboard');
+                    return res.redirect(redirectTo);
                 }
                 await pool.query(
                     "UPDATE device SET device_name=?, device_type=?, broker_url=?, broker_port=?, mq_user=?, mq_pass=? WHERE device_id=?",
@@ -97,7 +121,7 @@ class DeviceController {
                     );
                     if (ownerCheck.length === 0) {
                         req.session.toast = { type: 'error', message: 'Hanya owner yang bisa hapus device!' };
-                        return res.redirect('/dashboard');
+                        return res.redirect(redirectTo);
                     }
                     await pool.query("DELETE FROM device WHERE device_id = ?", [id_hapus_target]);
                     req.session.toast = { type: 'success', message: 'Berhasil! Device terhapus.' };
@@ -107,7 +131,7 @@ class DeviceController {
         } catch (e) {
             req.session.toast = { type: 'error', message: 'Action failed: ' + e.message };
         }
-        res.redirect('/dashboard');
+        res.redirect(redirectTo);
     }
 
     async apiGetDevices(req, res) {
@@ -125,6 +149,7 @@ class DeviceController {
     }
 
     async shareDevice(req, res) {
+        const redirectTo = (req.body.return_to === '/devices' || req.query.return_to === 'devices') ? '/devices' : '/dashboard';
         try {
             const device_id = req.params.id;
             const owner_id = req.session.user_id;
@@ -136,7 +161,7 @@ class DeviceController {
             );
             if (ownerCheck.length === 0) {
                 req.session.toast = { type: 'error', message: 'Hanya owner yang bisa share device!' };
-                return res.redirect('/dashboard');
+                return res.redirect(redirectTo);
             }
 
             const [targetUser] = await pool.query(
@@ -145,13 +170,13 @@ class DeviceController {
             );
             if (targetUser.length === 0) {
                 req.session.toast = { type: 'error', message: 'User tidak ditemukan!' };
-                return res.redirect('/dashboard');
+                return res.redirect(redirectTo);
             }
 
             const targetUserId = targetUser[0].user_id;
             if (targetUserId === owner_id) {
                 req.session.toast = { type: 'error', message: 'Tidak bisa share ke diri sendiri!' };
-                return res.redirect('/dashboard');
+                return res.redirect(redirectTo);
             }
 
             const [existing] = await pool.query(
@@ -160,7 +185,7 @@ class DeviceController {
             );
             if (existing.length > 0) {
                 req.session.toast = { type: 'error', message: 'Device sudah dishare ke user ini!' };
-                return res.redirect('/dashboard');
+                return res.redirect(redirectTo);
             }
 
             const validRole = ['viewer', 'operator'].includes(role) ? role : 'viewer';
@@ -170,14 +195,15 @@ class DeviceController {
             );
 
             req.session.toast = { type: 'success', message: `Device berhasil dishare ke ${username} sebagai ${validRole}!` };
-            res.redirect('/dashboard');
+            res.redirect(redirectTo);
         } catch (e) {
             req.session.toast = { type: 'error', message: 'Share failed: ' + e.message };
-            res.redirect('/dashboard');
+            res.redirect(redirectTo);
         }
     }
 
     async unshareDevice(req, res) {
+        const redirectTo = (req.body.return_to === '/devices' || req.query.return_to === 'devices') ? '/devices' : '/dashboard';
         try {
             const device_id = req.params.id;
             const user_id = req.params.userId;
@@ -189,7 +215,7 @@ class DeviceController {
             );
             if (ownerCheck.length === 0) {
                 req.session.toast = { type: 'error', message: 'Hanya owner yang bisa unshare device!' };
-                return res.redirect('/dashboard');
+                return res.redirect(redirectTo);
             }
 
             await pool.query(
@@ -198,10 +224,10 @@ class DeviceController {
             );
 
             req.session.toast = { type: 'success', message: 'Akses user berhasil dicabut!' };
-            res.redirect('/dashboard');
+            res.redirect(redirectTo);
         } catch (e) {
             req.session.toast = { type: 'error', message: 'Unshare failed: ' + e.message };
-            res.redirect('/dashboard');
+            res.redirect(redirectTo);
         }
     }
 

@@ -1,33 +1,49 @@
-<!-- Mobile Topbar -->
-<header class="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4">
-    <button onclick="toggleSidebar(true)" class="p-2 -ml-1 text-gray-600 hover:text-dark-text" aria-label="Buka menu">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+<!-- Top Navigation Progress Bar -->
+<div id="nav-progress" aria-hidden="true"></div>
+
+<!-- Mobile Floating Dock -->
+<nav id="mobile-dock" aria-label="Navigasi mobile"
+    style="bottom: max(0.75rem, env(safe-area-inset-bottom));"
+    class="lg:hidden fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[360px] z-40 bg-white/90 backdrop-blur-md border border-warm-border-dark shadow-[0_8px_24px_rgba(60,42,20,0.16)] rounded-md p-1.5 flex items-center gap-1">
+    <a href="/dashboard" data-nav="/dashboard" data-pjax
+        class="nav-link dock-dashboard-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
+        <svg class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M3 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3zM11 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V4zM11 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
         </svg>
-    </button>
-    <a href="/dashboard" class="text-lg font-extrabold tracking-tight text-accent-green">UNIMQ</a>
-    <a href="/profile" class="p-2 -mr-1 text-gray-500 hover:text-dark-text" aria-label="Profil">
+        <span>Dashboard</span>
+    </a>
+    <a href="/devices" data-nav="/devices" data-pjax
+        class="nav-link dock-devices-btn flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150"
+        aria-label="Kelola perangkat">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span>Perangkat</span>
+    </a>
+    <a href="/profile" data-nav="/profile" data-pjax
+        class="nav-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
         </svg>
+        <span>Profil</span>
     </a>
-</header>
+</nav>
 
 <!-- Overlay (mobile) -->
-<div id="sidebar-overlay" class="fixed inset-0 z-40 bg-black/40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+<div id="sidebar-overlay" class="fixed inset-0 z-[45] bg-black/40 backdrop-blur-[2px] hidden lg:hidden" onclick="toggleSidebar(false)"></div>
 
 <!-- Sidebar -->
-<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200">
-    <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-warm-border-dark flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="px-5 py-4 border-b border-warm-border-soft flex items-center justify-between">
         <a href="/dashboard" class="text-xl font-extrabold tracking-tight text-accent-green">UNIMQ</a>
-        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 text-gray-400 hover:text-dark-text" aria-label="Tutup menu">
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-sm text-gray-400 hover:text-dark-text hover:bg-gray-100 transition-colors" aria-label="Tutup menu">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
         </button>
     </div>
     <nav class="flex-1 overflow-y-auto px-3 py-4">
-        <a href="/dashboard" data-nav="/dashboard" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
+        <a href="/dashboard" data-nav="/dashboard" data-pjax class="nav-link flex items-center gap-3 px-3 py-2.5 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
             <svg class="w-[18px] h-[18px] text-accent-brown" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M3 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3zM11 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V4zM11 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
             </svg>
@@ -35,7 +51,7 @@
         </a>
         <p class="px-3 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Perangkat Saya</p>
         <% (typeof sidebar_devices !== 'undefined' ? sidebar_devices : []).forEach(d => { %>
-        <a href="<%= d.link %>" data-nav="<%= d.link %>" class="nav-link flex flex-col px-3 py-2 rounded-xl hover:bg-gray-100 transition-colors group">
+        <a href="<%= d.link %>" data-nav="<%= d.link %>" class="nav-link flex flex-col px-3 py-2 rounded hover:bg-gray-100 transition-colors group">
             <span class="text-sm font-semibold text-gray-700 group-hover:text-dark-text truncate"><%= d.device_name %></span>
             <span class="text-[10px] font-mono text-gray-400 truncate"><%= d.device_id %></span>
         </a>
@@ -44,14 +60,14 @@
         <p class="px-3 text-xs text-gray-400">Belum ada perangkat.</p>
         <% } %>
     </nav>
-    <div class="px-3 py-3 border-t border-gray-100">
-        <a href="/profile" data-nav="/profile" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
+    <div class="px-3 py-3 border-t border-warm-border-soft">
+        <a href="/profile" data-nav="/profile" data-pjax class="nav-link flex items-center gap-3 px-3 py-2.5 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
             <svg class="w-[18px] h-[18px] text-accent-brown" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
             Profil
         </a>
-        <a href="/logout" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors">
+        <a href="/logout" class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors">
             <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
@@ -73,17 +89,235 @@
             if (o) o.classList.add('hidden');
         }
     }
-    (function highlightNav() {
-        const path = window.location.pathname;
+    function highlightNav(pathname) {
+        const path = pathname || window.location.pathname;
         document.querySelectorAll('.nav-link').forEach(a => {
+            a.classList.remove('bg-cream-bg', 'text-accent-brown', 'ring-1', 'ring-inset', 'ring-accent-brown/80');
+            a.classList.add('text-gray-600');
             const target = a.getAttribute('data-nav');
+            if (!target) return;
             const isDevice = target.startsWith('/device/');
             const active = isDevice
                 ? (path === target || path.startsWith(target + '/'))
                 : path === target;
             if (active) {
                 a.classList.remove('text-gray-600');
-                a.classList.add('bg-cream-bg', 'text-accent-brown');
+                a.classList.add('bg-cream-bg', 'text-accent-brown', 'ring-1', 'ring-inset', 'ring-accent-brown/80');
+            }
+        });
+        if (path.startsWith('/device/')) {
+            document.querySelectorAll('.dock-dashboard-link').forEach(btn => {
+                btn.classList.remove('text-gray-600');
+                btn.classList.add('bg-cream-bg', 'text-accent-brown', 'ring-1', 'ring-inset', 'ring-accent-brown/80');
+            });
+        }
+    }
+    highlightNav();
+
+    // Instant PJAX navigation + prefetch cache for dock routes
+    (function initSmoothDockNav() {
+        const DOCK_ROUTES = ['/dashboard', '/devices', '/profile'];
+        const CACHE_TTL = 30000;
+        const pageCache = new Map();
+        const inflight = new Map();
+        let activeNavId = 0;
+        let progressTimer = null;
+
+        function clearPjaxCache() {
+            pageCache.clear();
+        }
+        window.__clearPjaxCache = clearPjaxCache;
+
+        function canPjaxFromHere() {
+            return Boolean(document.getElementById('pjax-container'));
+        }
+
+        function isDockRoute(href) {
+            try {
+                const u = new URL(href, window.location.origin);
+                return u.origin === window.location.origin && DOCK_ROUTES.includes(u.pathname);
+            } catch {
+                return false;
+            }
+        }
+
+        function showProgress() {
+            const bar = document.getElementById('nav-progress');
+            if (!bar) return;
+            clearTimeout(progressTimer);
+            progressTimer = setTimeout(() => {
+                bar.style.width = '65%';
+                bar.classList.add('active');
+            }, 120);
+        }
+
+        function hideProgress() {
+            const bar = document.getElementById('nav-progress');
+            clearTimeout(progressTimer);
+            if (!bar) return;
+            bar.style.width = '100%';
+            setTimeout(() => {
+                bar.classList.remove('active');
+                setTimeout(() => { bar.style.width = '0'; }, 180);
+            }, 90);
+        }
+
+        function fetchPageHtml(pathname) {
+            const cached = pageCache.get(pathname);
+            if (cached && (Date.now() - cached.ts) < CACHE_TTL) {
+                return Promise.resolve(cached.html);
+            }
+            if (inflight.has(pathname)) {
+                return inflight.get(pathname);
+            }
+            const p = fetch(pathname, {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'pjax' }
+            }).then(res => {
+                if (!res.ok || res.redirected) {
+                    throw new Error('redirect-or-error');
+                }
+                return res.text();
+            }).then(html => {
+                if (html.includes('id="pjax-container"')) {
+                    pageCache.set(pathname, { html, ts: Date.now() });
+                }
+                inflight.delete(pathname);
+                return html;
+            }).catch(err => {
+                inflight.delete(pathname);
+                throw err;
+            });
+            inflight.set(pathname, p);
+            return p;
+        }
+
+        function prefetchRoute(pathname) {
+            if (!canPjaxFromHere() || !DOCK_ROUTES.includes(pathname)) return;
+            if (pathname === window.location.pathname) return;
+            fetchPageHtml(pathname).catch(() => {});
+        }
+
+        function runPjaxScripts(container) {
+            if (window.__pjaxAbort) {
+                window.__pjaxAbort.abort();
+            }
+            window.__pjaxAbort = new AbortController();
+
+            container.querySelectorAll('script[data-pjax-script]').forEach(oldScript => {
+                const s = document.createElement('script');
+                s.setAttribute('data-pjax-script', '');
+                s.textContent = oldScript.textContent;
+                oldScript.replaceWith(s);
+            });
+        }
+
+        async function navigatePjax(pathname, pushState) {
+            const container = document.getElementById('pjax-container');
+            if (!container) {
+                window.location.href = pathname;
+                return;
+            }
+            if (pushState && pathname === window.location.pathname) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            const navId = ++activeNavId;
+            toggleSidebar(false);
+            highlightNav(pathname);
+
+            const isCached = pageCache.has(pathname) && (Date.now() - pageCache.get(pathname).ts) < CACHE_TTL;
+            if (!isCached) showProgress();
+
+            try {
+                const html = await fetchPageHtml(pathname);
+                if (navId !== activeNavId) return;
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const nextContainer = doc.getElementById('pjax-container');
+                if (!nextContainer) {
+                    window.location.href = pathname;
+                    return;
+                }
+
+                // Swap content cleanly with subtle enter animation
+                container.classList.remove('pjax-enter');
+                container.innerHTML = nextContainer.innerHTML;
+                document.title = doc.title || document.title;
+                runPjaxScripts(container);
+
+                // Force reflow so animation replays consistently
+                void container.offsetWidth;
+                container.classList.add('pjax-enter');
+
+                if (pushState) {
+                    history.pushState({ pjax: true }, '', pathname);
+                }
+                window.scrollTo({ top: 0, behavior: 'instant' });
+                highlightNav(pathname);
+            } catch (e) {
+                if (navId === activeNavId) {
+                    window.location.href = pathname;
+                }
+            } finally {
+                if (navId === activeNavId) {
+                    hideProgress();
+                }
+            }
+        }
+
+        // Seed AbortController early (sidebar runs before #pjax-container is parsed)
+        if (!window.__pjaxAbort) {
+            window.__pjaxAbort = new AbortController();
+        }
+
+        // Prefetch on hover / touchstart for zero-latency tap response
+        ['pointerdown', 'touchstart', 'mouseenter'].forEach(evtName => {
+            document.addEventListener(evtName, (e) => {
+                const a = e.target.closest('a[data-pjax]');
+                if (!a) return;
+                const href = a.getAttribute('href');
+                if (isDockRoute(href)) {
+                    prefetchRoute(new URL(href, window.location.origin).pathname);
+                }
+            }, { passive: true, capture: true });
+        });
+
+        // Intercept dock & core nav clicks when on a PJAX page
+        document.addEventListener('click', (e) => {
+            if (!canPjaxFromHere()) return;
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const a = e.target.closest('a[data-pjax], a[href="/devices"]');
+            if (!a) return;
+            const href = a.getAttribute('href');
+            if (!isDockRoute(href)) return;
+            e.preventDefault();
+            navigatePjax(new URL(href, window.location.origin).pathname, true);
+        });
+
+        // Handle browser back / forward
+        window.addEventListener('popstate', () => {
+            if (!canPjaxFromHere()) return;
+            if (DOCK_ROUTES.includes(window.location.pathname)) {
+                navigatePjax(window.location.pathname, false);
+            } else {
+                window.location.reload();
+            }
+        });
+
+        // Invalidate cache after form submissions so data stays fresh
+        document.addEventListener('submit', clearPjaxCache, true);
+
+        // Background prefetch sibling dock routes when browser is idle
+        window.addEventListener('load', () => {
+            if (!canPjaxFromHere()) return;
+            const run = () => DOCK_ROUTES.forEach(r => prefetchRoute(r));
+            if ('requestIdleCallback' in window) {
+                requestIdleCallback(run, { timeout: 1500 });
+            } else {
+                setTimeout(run, 400);
             }
         });
     })();
