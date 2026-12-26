@@ -38,7 +38,7 @@
             left: 0;
             min-width: 100%;
             background: #fff;
-            border-radius: 14px;
+            border-radius: 8px;
             box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
             overflow: hidden;
             z-index: 100;
@@ -99,7 +99,7 @@
     <%- include('../../partials/sidebar') %>
 
     <div class="lg:pl-64">
-    <div class="max-w-5xl mx-auto w-full px-4 sm:px-6 pt-20 sm:pt-24 lg:pt-10">
+    <div class="max-w-5xl mx-auto w-full px-4 sm:px-6 pt-6 sm:pt-8 lg:pt-10 pb-28 lg:pb-12">
         <header
             class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-12 gap-4 sm:gap-6 border-b border-gray-300 pb-4 sm:pb-8">
             <div>
@@ -118,7 +118,7 @@
                 <!-- Custom Dropdown -->
                 <div class="batch-dropdown" id="batch-dropdown">
                     <button onclick="toggleBatchDropdown(event)" id="batch-dropdown-btn"
-                        class="bg-[#C69C6D] text-black font-semibold px-5 py-2 rounded-full shadow-sm text-xs sm:text-sm flex items-center gap-2 hover:bg-[#b8885a] transition-colors duration-200">
+                        class="bg-[#C69C6D] text-black font-semibold px-5 py-2 rounded-lg shadow-sm text-xs sm:text-sm flex items-center gap-2 hover:bg-[#b8885a] transition-colors duration-200">
                         <span id="batch-dropdown-label">Chicken (Ayam)</span>
                         <svg id="batch-dropdown-arrow" class="w-3.5 h-3.5 transition-transform duration-200" fill="none"
                             stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
@@ -137,7 +137,7 @@
 
         <div class="grid grid-cols-2 gap-3 sm:gap-8 md:gap-12">
             <div
-                class="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white flex flex-col justify-between hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
+                class="bg-white rounded-xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white flex flex-col justify-between hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
                 <div
                     class="flex items-center gap-1.5 sm:gap-3 mb-3 sm:mb-6 font-bold uppercase tracking-wide text-[11px] sm:text-base">
                     <svg class="w-4 h-4 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -148,7 +148,7 @@
                 </div>
                 <div class="text-3xl sm:text-[3.5rem] font-bold text-[#386628] mb-3 sm:mb-8 leading-none"><span
                         id="suhu">--</span>°C</div>
-                <div class="border border-black rounded-lg sm:rounded-xl p-2.5 sm:p-4">
+                <div class="border border-black rounded-md sm:rounded-lg p-2.5 sm:p-4">
                     <div class="flex justify-between items-center">
                         <div>
                             <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -168,7 +168,7 @@
             </div>
 
             <div
-                class="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white flex flex-col justify-between hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
+                class="bg-white rounded-xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white flex flex-col justify-between hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
                 <div
                     class="flex items-center gap-1.5 sm:gap-3 mb-3 sm:mb-6 font-bold uppercase tracking-wide text-[11px] sm:text-base">
                     <svg class="w-4 h-4 sm:w-6 sm:h-6" fill="currentColor" viewBox="0 0 24 24">
@@ -179,7 +179,7 @@
                 </div>
                 <div class="text-3xl sm:text-[3.5rem] font-bold text-[#1E88E5] mb-3 sm:mb-8 leading-none"><span
                         id="kelembapan">--</span>%</div>
-                <div class="border border-black rounded-lg sm:rounded-xl p-2.5 sm:p-4">
+                <div class="border border-black rounded-md sm:rounded-lg p-2.5 sm:p-4">
                     <div class="flex justify-between items-center">
                         <div>
                             <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -200,7 +200,7 @@
 
             <!-- KARTU GABUNGAN FAN SPEED + SERVO (bisa dibuka/ditutup) -->
             <div
-                class="col-span-2 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
+                class="col-span-2 bg-white rounded-xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-white hover:shadow-2xl hover:-translate-y-1 hover:border-gray-100 transition-all duration-300">
                 <!-- Header: klik untuk buka/tutup -->
                 <button type="button" onclick="toggleFanServo()"
                     class="w-full flex items-center justify-between gap-3 mb-3 sm:mb-4 cursor-pointer select-none">
@@ -247,7 +247,7 @@
                             </svg>
                             Fan Speed
                         </p>
-                        <div class="border border-black rounded-lg sm:rounded-xl p-2.5 sm:p-4">
+                        <div class="border border-black rounded-md sm:rounded-lg p-2.5 sm:p-4">
                             <div class="flex justify-between items-center">
                                 <div>
                                     <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -274,11 +274,11 @@
                         </p>
                         <div class="flex gap-2 mb-3">
                             <button id="mode-jadwal" onclick="setServoMode(0)"
-                                class="mode-btn flex-1 border-2 border-gray-200 rounded-xl p-2 sm:p-3 text-center cursor-pointer hover:border-gray-300">
+                                class="mode-btn flex-1 border-2 border-gray-200 rounded-lg p-2 sm:p-3 text-center cursor-pointer hover:border-gray-300">
                                 <div class="font-bold text-xs sm:text-sm">JADWAL</div>
                             </button>
                             <button id="mode-swing" onclick="setServoMode(1)"
-                                class="mode-btn flex-1 border-2 border-gray-200 rounded-xl p-2 sm:p-3 text-center cursor-pointer hover:border-gray-300">
+                                class="mode-btn flex-1 border-2 border-gray-200 rounded-lg p-2 sm:p-3 text-center cursor-pointer hover:border-gray-300">
                                 <div class="font-bold text-xs sm:text-sm">SWING</div>
                             </button>
                         </div>
@@ -298,7 +298,7 @@
                             </div>
                             <div class="flex items-center justify-center gap-3">
                                 <button onclick="applyInterval()"
-                                    class="bg-black text-white font-semibold px-3 py-1 rounded-full text-[10px] sm:text-xs hover:bg-gray-800 transition-colors">
+                                    class="bg-black text-white font-semibold px-3 py-1 rounded-md text-[10px] sm:text-xs hover:bg-gray-800 transition-colors">
                                     Terapkan
                                 </button>
                                 <span class="text-[10px] sm:text-xs text-gray-500">
@@ -312,14 +312,14 @@
         </div>
 
         <!-- CAMERA MONITORING WIDGET (ESP32-S3 CAM) -->
-        <div class="mt-6 sm:mt-12 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-gray-100 hover:shadow-2xl transition-all duration-300">
+        <div class="mt-6 sm:mt-12 bg-white rounded-xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-gray-100 hover:shadow-2xl transition-all duration-300">
 
             <!-- HEADER KAMERA -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-3 mb-5 sm:mb-6 pb-4 border-b border-gray-100">
 
                 <!-- Judul + status (order 1) -->
                 <div class="order-1 flex items-center gap-3 flex-1 min-w-0">
-                    <div class="p-2 sm:p-2.5 bg-cream-bg text-accent-brown rounded-2xl shrink-0">
+                    <div class="p-2 sm:p-2.5 bg-cream-bg text-accent-brown rounded-lg shrink-0">
                         <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -340,7 +340,7 @@
                 <!-- Tombol aksi (mobile: baris ke-2 penuh, desktop: sebelum gear) -->
                 <div class="order-3 sm:order-2 w-full sm:w-auto flex items-center gap-2">
                     <button id="btn-inc-capture" onclick="triggerIncubatorCameraCapture()"
-                        class="flex-1 sm:flex-none h-11 sm:h-auto bg-[#C69C6D] hover:bg-[#b8885a] active:scale-95 text-black font-bold px-4 sm:px-5 sm:py-2.5 rounded-xl shadow-md shadow-batch-brown/30 text-sm transition-all flex items-center justify-center gap-2">
+                        class="flex-1 sm:flex-none h-11 sm:h-auto bg-[#C69C6D] hover:bg-[#b8885a] active:scale-95 text-black font-bold px-4 sm:px-5 sm:py-2.5 rounded-lg shadow-md shadow-batch-brown/30 text-sm transition-all flex items-center justify-center gap-2">
                         <svg id="inc-icon-cam" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -353,7 +353,7 @@
                     </button>
 
                     <button id="btn-inc-manual-cam" onclick="openManualCamModal()"
-                        class="shrink-0 w-11 h-11 sm:w-auto sm:h-auto sm:px-4 sm:py-2.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 border border-gray-200 font-bold rounded-xl text-sm transition-all flex items-center justify-center gap-2"
+                        class="shrink-0 w-11 h-11 sm:w-auto sm:h-auto sm:px-4 sm:py-2.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 border border-gray-200 font-bold rounded-lg text-sm transition-all flex items-center justify-center gap-2"
                         title="Ambil foto menggunakan kamera HP/laptop Anda" aria-label="Ambil Manual">
                         <svg class="w-5 h-5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
@@ -363,7 +363,7 @@
 
                     <input type="file" id="inc-file-input" accept="image/*" class="hidden" onchange="handleIncFileUpload(this)">
                     <button id="btn-inc-upload" onclick="document.getElementById('inc-file-input').click()"
-                        class="shrink-0 w-11 h-11 sm:w-auto sm:h-auto sm:px-4 sm:py-2.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 border border-gray-200 font-bold rounded-xl text-sm transition-all flex items-center justify-center gap-2"
+                        class="shrink-0 w-11 h-11 sm:w-auto sm:h-auto sm:px-4 sm:py-2.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 border border-gray-200 font-bold rounded-lg text-sm transition-all flex items-center justify-center gap-2"
                         title="Unggah foto dari file galeri/penyimpanan perangkat" aria-label="Unggah Foto">
                         <svg class="w-5 h-5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v4"></path>
@@ -375,14 +375,14 @@
                 <!-- Pengaturan (mobile: pojok kanan atas judul, desktop: paling kanan) -->
                 <div class="order-2 sm:order-3 relative shrink-0" id="cam-settings-wrap">
                     <button type="button" onclick="toggleCamSettings(event)"
-                        class="w-10 h-10 sm:w-auto sm:h-auto sm:p-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition-colors flex items-center justify-center"
+                        class="w-10 h-10 sm:w-auto sm:h-auto sm:p-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition-colors flex items-center justify-center"
                         title="Pengaturan Kamera" aria-label="Pengaturan Kamera">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                         </svg>
                     </button>
-                    <div id="cam-settings-menu" class="hidden absolute right-0 top-full mt-2 w-60 bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] border border-gray-100 overflow-hidden z-40">
+                    <div id="cam-settings-menu" class="hidden absolute right-0 top-full mt-2 w-60 bg-white rounded-lg shadow-[0_8px_30px_rgba(0,0,0,0.12)] border border-gray-100 overflow-hidden z-40">
                         <button type="button" onclick="openCamPairModal(); closeCamSettings();"
                             class="w-full text-left px-4 py-3 text-xs font-semibold text-gray-700 hover:bg-cream-bg hover:text-accent-brown transition-colors flex items-center gap-2.5">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
@@ -409,7 +409,7 @@
             %>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                 <!-- Foto Utama (2 Kolom) -->
-                <div class="md:col-span-2 relative aspect-[16/10] bg-gray-900 rounded-2xl overflow-hidden flex items-center justify-center border border-gray-200 group">
+                <div class="md:col-span-2 relative aspect-[16/10] bg-gray-900 rounded-lg overflow-hidden flex items-center justify-center border border-gray-200 group">
                     <img id="inc-latest-photo" 
                          src="<%= _latestCam ? _latestCam.filepath : '' %>" 
                          alt="Kondisi Telur Inkubator" 
@@ -428,7 +428,7 @@
                     <div id="inc-capture-flash" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
                     <!-- Info bar overlay -->
-                    <div class="absolute bottom-2 left-2 right-2 flex justify-between items-center bg-black/60 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-[10px] sm:text-xs">
+                    <div class="absolute bottom-2 left-2 right-2 flex justify-between items-center bg-black/60 backdrop-blur-sm text-white px-3 py-1.5 rounded-md text-[10px] sm:text-xs">
                         <span id="inc-photo-time" class="font-mono truncate">
                             <%= _latestCam ? new Date(_latestCam.captured_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' }) : 'Menunggu pemotretan pertama...' %>
                         </span>
@@ -450,12 +450,12 @@
                 <div class="flex flex-col gap-2.5">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500">Riwayat Foto Telur</h3>
-                        <span id="inc-photos-count" class="text-[11px] font-semibold text-accent-brown bg-cream-bg px-2 py-0.5 rounded-full border border-accent-brown/20"><%= _recentPhotos.length %> Foto</span>
+                        <span id="inc-photos-count" class="text-[11px] font-semibold text-accent-brown bg-cream-bg px-2 py-0.5 rounded-md border border-accent-brown/20"><%= _recentPhotos.length %> Foto</span>
                     </div>
                     <div id="inc-recent-grid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1">
                         <% if (_recentPhotos && _recentPhotos.length > 0) { %>
                             <% _recentPhotos.forEach(p => { %>
-                                <div id="inc-thumb-<%= p.id %>" class="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity" onclick="openIncPhotoModal('<%= p.filepath %>', '<%= p.captured_at %>', <%= p.id %>)">
+                                <div id="inc-thumb-<%= p.id %>" class="group relative aspect-square rounded-lg overflow-hidden bg-gray-100 border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity" onclick="openIncPhotoModal('<%= p.filepath %>', '<%= p.captured_at %>', <%= p.id %>)">
                                     <img src="<%= p.filepath %>" alt="<%= p.filename %>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy">
                                     <button onclick="event.stopPropagation(); deleteIncPhoto(<%= p.id %>)" class="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded-md p-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Hapus">
                                         <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -463,7 +463,7 @@
                                 </div>
                             <% }) %>
                         <% } else { %>
-                            <div id="inc-empty-thumbs" class="col-span-3 py-6 text-center text-[11px] text-gray-400 border border-dashed rounded-xl">
+                            <div id="inc-empty-thumbs" class="col-span-3 py-6 text-center text-[11px] text-gray-400 border border-dashed rounded-lg">
                                 Belum ada riwayat foto
                             </div>
                         <% } %>
@@ -475,7 +475,7 @@
             </div>
 
             <!-- HASIL ANALISIS FERTILITAS TELUR -->
-            <div id="inc-fertility-panel" class="mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:p-5 hidden">
+            <div id="inc-fertility-panel" class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:p-5 hidden">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-bold text-gray-900 uppercase tracking-tight">Hasil Analisis Fertilitas</h3>
@@ -490,15 +490,15 @@
                     </div>
                 </div>
                 <div id="inc-fertility-stats" class="mt-4 grid grid-cols-3 gap-2 sm:gap-3 hidden">
-                    <div class="rounded-xl bg-white border border-gray-200 p-3 text-center">
+                    <div class="rounded-lg bg-white border border-gray-200 p-3 text-center">
                         <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Fertile</div>
                         <div id="inc-fertility-fertile" class="text-xl font-bold text-emerald-600">-</div>
                     </div>
-                    <div class="rounded-xl bg-white border border-gray-200 p-3 text-center">
+                    <div class="rounded-lg bg-white border border-gray-200 p-3 text-center">
                         <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Infertile</div>
                         <div id="inc-fertility-infertile" class="text-xl font-bold text-red-500">-</div>
                     </div>
-                    <div class="rounded-xl bg-white border border-gray-200 p-3 text-center">
+                    <div class="rounded-lg bg-white border border-gray-200 p-3 text-center">
                         <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Fertility Rate</div>
                         <div id="inc-fertility-rate" class="text-xl font-bold text-accent-brown">-</div>
                     </div>
@@ -508,13 +508,13 @@
 
         <!-- MODAL AMBIL FOTO MANUAL (KAMERA PERANGKAT HP/LAPTOP) -->
         <div id="manual-cam-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-100 relative">
-                <button onclick="closeManualCamModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-full hover:bg-gray-100 transition-colors">
+            <div class="bg-white rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-100 relative">
+                <button onclick="closeManualCamModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-md hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
 
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-2xl">
+                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-lg">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                     </div>
                     <div>
@@ -523,7 +523,7 @@
                     </div>
                 </div>
 
-                <div class="relative rounded-2xl overflow-hidden bg-gray-900 aspect-[4/3] mb-4">
+                <div class="relative rounded-lg overflow-hidden bg-gray-900 aspect-[4/3] mb-4">
                     <video id="manual-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
                     <div id="manual-cam-error" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center text-gray-400 p-4 text-xs gap-2">
                         <svg class="w-10 h-10 text-gray-600 stroke-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path></svg>
@@ -532,10 +532,10 @@
                 </div>
 
                 <div class="flex gap-3">
-                    <button type="button" onclick="closeManualCamModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs transition-colors">
+                    <button type="button" onclick="closeManualCamModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-xs transition-colors">
                         Batal
                     </button>
-                    <button type="button" id="btn-capture-manual" onclick="captureManualPhoto()" class="flex-1 py-2.5 px-4 bg-[#C69C6D] hover:bg-[#b8885a] active:scale-95 text-black font-bold rounded-xl text-xs shadow-md shadow-batch-brown/30 transition-all flex items-center justify-center gap-1.5">
+                    <button type="button" id="btn-capture-manual" onclick="captureManualPhoto()" class="flex-1 py-2.5 px-4 bg-[#C69C6D] hover:bg-[#b8885a] active:scale-95 text-black font-bold rounded-lg text-xs shadow-md shadow-batch-brown/30 transition-all flex items-center justify-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
                         <span id="btn-capture-manual-text">Ambil & Unggah</span>
                     </button>
@@ -545,13 +545,13 @@
 
         <!-- MODAL SANDINGKAN KAMERA (PAIRING) -->
         <div id="cam-pair-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative">
-                <button onclick="closeCamPairModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-full hover:bg-gray-100 transition-colors">
+            <div class="bg-white rounded-xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative">
+                <button onclick="closeCamPairModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-md hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
 
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-2xl">
+                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-lg">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                     </div>
                     <div>
@@ -568,13 +568,13 @@
                         <input type="text" id="input-cam-mac" required
                                value="<%= device_data.camera_mac || '' %>"
                                placeholder="Contoh: cam-d4e5f6 atau e8:6b:ea:d4:e5:f6"
-                               class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent-brown focus:bg-white transition-all">
+                               class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent-brown focus:bg-white transition-all">
                         <p class="text-[11px] text-gray-500 mt-2 leading-relaxed">
                             💡 <b>Cara melihat ID Kamera:</b> Nyalakan modul ESP32-S3 CAM dan buka <i>Serial Monitor Arduino (115200 baud)</i>. ID bawaan kamera Anda (misal <code class="bg-gray-100 text-accent-brown px-1 rounded font-bold">cam-xxxxxx</code>) akan tercetak saat booting.
                         </p>
                     </div>
 
-                    <div class="p-3 bg-cream-bg rounded-xl border border-accent-brown/20 text-xs text-dark-text">
+                    <div class="p-3 bg-cream-bg rounded-lg border border-accent-brown/20 text-xs text-dark-text">
                         <p class="font-semibold mb-1">Keuntungan Pairing MAC:</p>
                         <p class="text-[11px] text-gray-600">
                             Firmware kamera tidak perlu di-flash ulang saat dipindahkan antar-inkubator. Cukup masukkan ID kamera di sini, kamera otomatis terhubung ke inkubator ini!
@@ -582,10 +582,10 @@
                     </div>
 
                     <div class="flex items-center gap-3 pt-2">
-                        <button type="button" onclick="closeCamPairModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs transition-colors">
+                        <button type="button" onclick="closeCamPairModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-xs transition-colors">
                             Batal
                         </button>
-                        <button type="submit" id="btn-submit-pair" class="flex-1 py-2.5 px-4 bg-[#C69C6D] hover:bg-[#b8885a] text-black font-bold rounded-xl text-xs shadow-md shadow-batch-brown/30 transition-all flex items-center justify-center gap-1.5">
+                        <button type="submit" id="btn-submit-pair" class="flex-1 py-2.5 px-4 bg-[#C69C6D] hover:bg-[#b8885a] text-black font-bold rounded-lg text-xs shadow-md shadow-batch-brown/30 transition-all flex items-center justify-center gap-1.5">
                             Simpan & Sandingkan
                         </button>
                     </div>
@@ -595,13 +595,13 @@
 
         <!-- MODAL INFO & PANDUAN MODUL ESP32-S3 CAM UNTUK INKUBATOR INI -->
         <div id="cam-info-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative max-h-[90vh] overflow-y-auto">
-                <button onclick="closeCamInfoModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-full hover:bg-gray-100 transition-colors">
+            <div class="bg-white rounded-xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative max-h-[90vh] overflow-y-auto">
+                <button onclick="closeCamInfoModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-md hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
 
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-2xl">
+                    <div class="p-2.5 bg-cream-bg text-accent-brown rounded-lg">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path></svg>
                     </div>
                     <div>
@@ -614,7 +614,7 @@
                     Kamera terhubung langsung ke inkubator ini berdasarkan ID MAC hardware tanpa perlu dashboard terpisah.
                 </p>
 
-                <div class="bg-gray-900 text-green-400 font-mono text-xs rounded-2xl p-4 mb-4 relative overflow-x-auto select-all">
+                <div class="bg-gray-900 text-green-400 font-mono text-xs rounded-lg p-4 mb-4 relative overflow-x-auto select-all">
                     <p><span class="text-accent-brown">// Identitas Perangkat:</span></p>
                     <p>Inkubator ID : <span class="text-yellow-300 font-bold"><%= device_data.device_id %></span></p>
                     <p>Camera ID    : <span id="modal-info-mac" class="text-yellow-300 font-bold"><%= device_data.camera_mac || '(Belum disandingkan)' %></span></p>
@@ -628,7 +628,7 @@
                     <p class="text-gray-300">/api/devices/<%= device_data.device_id %>/camera/upload</p>
                 </div>
 
-                <div class="bg-cream-bg rounded-2xl p-4 border border-accent-brown/20 text-xs text-dark-text mb-5">
+                <div class="bg-cream-bg rounded-lg p-4 border border-accent-brown/20 text-xs text-dark-text mb-5">
                     <p class="font-bold mb-1">Alur Kerja Otomatis:</p>
                     <ol class="list-decimal ml-4 space-y-1 text-gray-600">
                         <li>Pastikan kamera sudah disandingkan dengan menekan tombol <b>"Sandingkan Kamera"</b>.</li>
@@ -639,7 +639,7 @@
                     </ol>
                 </div>
 
-                <button type="button" onclick="closeCamInfoModal()" class="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-xl text-xs transition-colors">
+                <button type="button" onclick="closeCamInfoModal()" class="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-lg text-xs transition-colors">
                     Mengerti & Tutup
                 </button>
             </div>
@@ -648,20 +648,20 @@
         <!-- MODAL PREVIEW FOTO BESAR -->
         <div id="inc-photo-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4">
             <div class="absolute top-4 right-4 flex items-center gap-3">
-                <button id="inc-modal-bbox" onclick="toggleModalBBox()" class="hidden text-xs font-bold text-white bg-white/10 border border-white/30 rounded-lg px-3 py-1.5 hover:bg-white hover:text-black transition-colors" title="Tampilkan/sembunyikan bounding box">
+                <button id="inc-modal-bbox" onclick="toggleModalBBox()" class="hidden text-xs font-bold text-white bg-white/10 border border-white/30 rounded-md px-3 py-1.5 hover:bg-white hover:text-black transition-colors" title="Tampilkan/sembunyikan bounding box">
                     Bounding Box
                 </button>
-                <a id="inc-modal-download" href="#" download class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Unduh Foto">
+                <a id="inc-modal-download" href="#" download class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-md transition-colors" title="Unduh Foto">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                 </a>
-                <button onclick="closeIncPhotoModal()" class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Tutup">
+                <button onclick="closeIncPhotoModal()" class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-md transition-colors" title="Tutup">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
             <div class="max-w-4xl max-h-[85vh] w-full flex flex-col items-center justify-center">
-                <img id="inc-modal-img" src="" alt="Preview Foto Telur" class="max-w-full max-h-[80vh] object-contain rounded-2xl shadow-2xl">
+                <img id="inc-modal-img" src="" alt="Preview Foto Telur" class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl">
                 <p id="inc-modal-time" class="text-gray-300 text-xs sm:text-sm mt-3 font-medium font-mono"></p>
-                <div id="inc-modal-fertility" class="hidden mt-3 w-full max-w-md rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-center">
+                <div id="inc-modal-fertility" class="hidden mt-3 w-full max-w-md rounded-lg bg-white/10 border border-white/20 px-4 py-3 text-center">
                     <p id="inc-modal-fertility-text" class="text-xs text-gray-200"></p>
                 </div>
             </div>
@@ -669,7 +669,7 @@
 
         <!-- KARTU GABUNGAN TEMPERATURE + HUMIDITY HISTORY (bisa dibuka/ditutup) -->
         <div
-            class="mt-6 sm:mt-12 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-gray-100 hover:shadow-2xl transition-all duration-300">
+            class="mt-6 sm:mt-12 bg-white rounded-xl p-4 sm:p-8 shadow-[10px_10px_20px_rgba(0,0,0,0.05)] border border-gray-100 hover:shadow-2xl transition-all duration-300">
             <!-- Header: klik untuk buka/tutup -->
             <button type="button" onclick="toggleHistory()"
                 class="w-full flex items-center justify-between gap-3 cursor-pointer select-none">
@@ -705,8 +705,8 @@
             <div id="history-content" class="hidden mt-4 sm:mt-6">
                 <!-- Bar pemilih tanggal -->
                 <div
-                    class="flex flex-wrap items-center gap-2.5 sm:gap-3 bg-gray-50 rounded-xl border border-gray-100 p-3 mb-5 sm:mb-8">
-                    <div class="p-1.5 bg-cream-bg text-accent-brown rounded-lg shrink-0">
+                    class="flex flex-wrap items-center gap-2.5 sm:gap-3 bg-gray-50 rounded-lg border border-gray-100 p-3 mb-5 sm:mb-8">
+                    <div class="p-1.5 bg-cream-bg text-accent-brown rounded-md shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
@@ -716,12 +716,12 @@
                         </p>
                     </div>
                     <input type="date" id="log-date" max="<%= new Date().toISOString().slice(0,10) %>"
-                        class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-accent-brown/40">
+                        class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-accent-brown/40">
                     <button onclick="loadHistoryToday()"
-                        class="rounded-xl bg-[#C69C6D] hover:bg-[#b8885a] text-black px-3 py-2 text-xs sm:text-sm font-bold shadow-sm shadow-batch-brown/30 transition-colors">Hari
+                        class="rounded-lg bg-[#C69C6D] hover:bg-[#b8885a] text-black px-3 py-2 text-xs sm:text-sm font-bold shadow-sm shadow-batch-brown/30 transition-colors">Hari
                         Ini</button>
                     <button onclick="loadHistoryLatest()"
-                        class="rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 text-xs sm:text-sm font-bold transition-colors">Terbaru</button>
+                        class="rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 text-xs sm:text-sm font-bold transition-colors">Terbaru</button>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-10">
@@ -1275,7 +1275,7 @@
             const existing = document.querySelector('.toast-servo');
             if (existing) existing.remove();
             const toast = document.createElement('div');
-            toast.className = 'toast-servo fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-xl text-sm font-medium shadow-lg z-50';
+            toast.className = 'toast-servo fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-lg text-sm font-medium shadow-lg z-50';
             toast.style.animation = 'fadeInUp 0.3s ease';
             toast.innerText = msg;
             document.body.appendChild(toast);
@@ -1548,7 +1548,7 @@
 
             if (mac) {
                 if (badge) {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200';
                 }
                 if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
                 if (macText) macText.innerText = mac;
@@ -1559,7 +1559,7 @@
                 if (infoPub) infoPub.innerText = mac;
             } else {
                 if (badge) {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200';
+                    badge.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200';
                 }
                 if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
                 if (macText) macText.innerText = 'Belum Tersanding';
@@ -1667,7 +1667,7 @@
             const grid = document.getElementById('inc-recent-grid');
             if (grid) {
                 const thumb = document.createElement('div');
-                thumb.className = 'aspect-square rounded-xl overflow-hidden bg-gray-100 border border-gray-200 cursor-pointer hover:opacity-80 transition-opacity animate-fade-in';
+                thumb.className = 'aspect-square rounded-lg overflow-hidden bg-gray-100 border border-gray-200 cursor-pointer hover:opacity-80 transition-opacity animate-fade-in';
                 thumb.onclick = () => openIncPhotoModal(photo.filepath, photo.captured_at, photo.id);
                 thumb.innerHTML = `<img src="${photo.filepath}" alt="${photo.filename}" class="w-full h-full object-cover" loading="lazy">`;
                 if (grid.firstChild) {
