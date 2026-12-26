@@ -7,8 +7,8 @@ class AuthController {
     // WEB: Halaman Login
     async renderLogin(req, res) {
         if (req.session.username) return res.redirect('/dashboard');
-        res.render('login', { 
-            page_title: 'Login - Unimon', 
+        res.render('login', {
+            page_title: 'Login - Unimon',
             body_class: 'font-sans min-h-screen flex items-center justify-center p-6',
             error: req.query.pesan || null
         });
@@ -18,24 +18,31 @@ class AuthController {
     async handleLogin(req, res) {
         const { username, password } = req.body;
         try {
-            const [rows] = await pool.query('SELECT user_id, user_name, password FROM user WHERE user_name = ? LIMIT 1', [username]);
+            const [rows] = await pool.query(
+                'SELECT id, username, password_hash FROM users WHERE username = ? LIMIT 1',
+                [username]
+            );
             if (rows.length === 1) {
                 const user = rows[0];
-                const match = await bcrypt.compare(password, user.password);
+                const match = await bcrypt.compare(password, user.password_hash);
                 if (match) {
-                    req.session.user_id = user.user_id;
-                    req.session.username = user.user_name;
+                    req.session.user_id = user.id;
+                    req.session.username = user.username;
                     return res.redirect('/dashboard');
                 }
             }
-            res.render('login', { 
-                page_title: 'Login - Unimon', 
+            res.render('login', {
+                page_title: 'Login - Unimon',
                 body_class: 'font-sans min-h-screen flex items-center justify-center p-6',
-                error: 'Username and password do not match' 
+                error: 'Username and password do not match'
             });
         } catch (e) {
             console.error(e);
-            res.render('login', { error: 'System error' });
+            res.render('login', {
+                page_title: 'Login - Unimon',
+                body_class: 'font-sans min-h-screen flex items-center justify-center p-6',
+                error: 'System error'
+            });
         }
     }
 
@@ -43,17 +50,20 @@ class AuthController {
     async apiLogin(req, res) {
         const { username, password } = req.body;
         try {
-            const [rows] = await pool.query('SELECT user_id, user_name, password FROM user WHERE user_name = ? LIMIT 1', [username]);
+            const [rows] = await pool.query(
+                'SELECT id, username, password_hash FROM users WHERE username = ? LIMIT 1',
+                [username]
+            );
             if (rows.length === 1) {
                 const user = rows[0];
-                const match = await bcrypt.compare(password, user.password);
+                const match = await bcrypt.compare(password, user.password_hash);
                 if (match) {
                     const token = jwt.sign(
-                        { user_id: user.user_id, username: user.user_name },
+                        { user_id: user.id, username: user.username },
                         JWT_SECRET,
                         { expiresIn: '30d' }
                     );
-                    return res.json({ token, user: { id: user.user_id, username: user.user_name } });
+                    return res.json({ token, user: { id: user.id, username: user.username } });
                 }
             }
             res.status(401).json({ error: 'Invalid credentials' });

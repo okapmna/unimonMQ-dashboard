@@ -6,76 +6,38 @@
         <div class="flex items-end justify-between gap-3 mb-6 md:mb-8">
             <div>
                 <span class="text-[10px] md:text-xs font-bold tracking-wider text-muted-text uppercase">Management</span>
-                <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold mt-1">Kelola Perangkat</h2>
-                <p class="text-xs sm:text-sm text-muted-text mt-1">Tambah, edit, bagikan, atau hapus perangkat Anda.</p>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold mt-1">Kelola Inkubator</h2>
+                <p class="text-xs sm:text-sm text-muted-text mt-1">Tambah, edit, bagikan, atau hapus inkubator Anda.</p>
             </div>
             <button onclick="openModal()" class="shrink-0 bg-accent-green hover:bg-[#2e5910] text-white px-3.5 py-2.5 sm:px-5 rounded text-xs sm:text-sm font-bold border-[1.5px] border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors flex items-center gap-1.5 sm:gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
                 </svg>
-                <span>Tambah Device</span>
+                <span>Tambah Inkubator</span>
             </button>
         </div>
 
-        <style>
-            .filter-dropdown { position: relative; }
-            .filter-dropdown-menu {
-                position: absolute; top: calc(100% + 6px); left: 0; min-width: 100%;
-                background: #fff; border-radius: 4px; border: 1.5px solid #1A1A1A; box-shadow: 3px 3px 0 #1A1A1A;
-                overflow: hidden; z-index: 100;
-                opacity: 0; transform: translateY(-8px) scale(0.97);
-                pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
-            }
-            .filter-dropdown-menu.open {
-                opacity: 1; transform: translateY(0) scale(1);
-                pointer-events: auto;
-            }
-            .filter-dropdown-menu button {
-                display: block; width: 100%; text-align: left;
-                padding: 10px 18px; font-size: 0.875rem; font-weight: 600; color: #333;
-                background: transparent; border: none; cursor: pointer;
-                transition: background 0.15s ease; white-space: nowrap;
-            }
-            .filter-dropdown-menu button:hover { background: #f3f4f6; }
-            .filter-dropdown-menu button.active { background: #386628; color: #fff; }
-            .filter-dropdown-menu button.active:hover { background: #2e5910; }
-        </style>
-
-        <!-- Filter Bar -->
-        <div class="mb-5 flex flex-col sm:flex-row gap-3">
-            <div class="relative flex-1">
+        <!-- Search Bar -->
+        <div class="mb-5">
+            <div class="relative">
                 <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
                 </svg>
-                <input type="text" id="filterSearch" placeholder="Cari perangkat..." class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm text-sm py-2.5 pl-10 pr-4 bg-white focus:outline-none focus:border-accent-green">
-            </div>
-            <div class="filter-dropdown" id="filterTypeDropdown">
-                <button type="button" onclick="toggleFilterDropdown(event)" id="filterTypeBtn" class="flex items-center gap-2 w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm text-sm py-2.5 px-4 bg-white min-w-[150px] font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
-                    <span id="filterTypeLabel" class="flex-1 text-left">Semua Tipe</span>
-                    <svg id="filterTypeArrow" class="w-3.5 h-3.5 text-gray-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
-                <div class="filter-dropdown-menu" id="filterTypeMenu">
-                    <button type="button" onclick="selectFilterType('', 'Semua Tipe', this)" class="active">Semua Tipe</button>
-                    <% (deviceTypeFilters || []).forEach(f => { %>
-                    <button type="button" onclick="selectFilterType('<%= f.type %>', '<%= f.label %>', this)"><%= f.label %></button>
-                    <% }) %>
-                </div>
+                <input type="text" id="filterSearch" placeholder="Cari inkubator..." class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm text-sm py-2.5 pl-10 pr-4 bg-white focus:outline-none focus:border-accent-green">
             </div>
         </div>
 
         <% if (devices && devices.length > 0) { %>
             <div id="deviceManageList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
                 <% devices.forEach(device => { %>
-                    <% const id_val = device.device_id; %>
+                    <% const id_val = device.device_uid; %>
                     <% const displayName = device.displayName; %>
                     <% const link = device.link; %>
                     <% const current_icon = device.current_icon; %>
                     <% const badge_color = device.badge_color; %>
                     <% const isOwner = device.role === 'owner'; %>
 
-                    <div class="manage-device-card bg-card-white rounded-md p-4 sm:p-5 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex flex-col justify-between gap-4" data-name="<%= displayName.toLowerCase() %>" data-type="<%= device.filterType %>">
+                    <div class="manage-device-card bg-card-white rounded-md p-4 sm:p-5 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex flex-col justify-between gap-4" data-name="<%= displayName.toLowerCase() %>">
                         <div>
                             <div class="flex items-start gap-3">
                                 <div class="p-2.5 bg-gray-50 rounded shrink-0">
@@ -84,7 +46,7 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center flex-wrap gap-1.5 mb-1">
                                         <span class="<%= badge_color %> px-2 py-0.5 rounded-sm border border-[#1A1A1A]/75 text-[10px] font-bold tracking-wider uppercase">
-                                            <%= device.device_type.replace('esp32-', '') %>
+                                            Inkubator
                                         </span>
                                         <span class="<%= isOwner ? 'bg-amber-100 text-amber-700' : device.role === 'operator' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700' %> px-2 py-0.5 rounded-sm border border-[#1A1A1A]/75 text-[10px] font-bold uppercase">
                                             <%= device.role %>
@@ -97,7 +59,7 @@
 
                             <div class="mt-3 pt-3 border-t border-warm-border-soft text-xs text-gray-500 flex items-center justify-between gap-2">
                                 <span class="font-semibold uppercase text-[10px] tracking-wider text-muted-text shrink-0">Broker</span>
-                                <span class="font-medium text-dark-text truncate"><%= device.broker_url ? (device.broker_url + (device.broker_port ? ':' + device.broker_port : '')) : '-' %></span>
+                                <span class="font-medium text-dark-text truncate"><%= device.broker_host ? (device.broker_host + (device.broker_port ? ':' + device.broker_port : '')) : '-' %></span>
                             </div>
                         </div>
 
@@ -128,13 +90,13 @@
                                 </svg>
                                 <span class="sr-only sm:not-sr-only">Share</span>
                             </button>
-                            <form method="POST" action="/devices" onsubmit="return confirm('Hapus device: <%= displayName %>?');" class="shrink-0">
+                            <form method="POST" action="/devices" onsubmit="return confirm('Hapus inkubator: <%= displayName %>?');" class="shrink-0">
                                 <input type="hidden" name="redirect_to" value="/devices">
-                                <input type="hidden" name="nama_kolom_target" value="device_id">
+                                <input type="hidden" name="nama_kolom_target" value="device_uid">
                                 <input type="hidden" name="id_hapus_target" value="<%= id_val %>">
                                 <button type="submit" name="btn_hapus_pintar"
                                     class="inline-flex items-center justify-center p-2 rounded bg-red-50 border border-red-400 text-red-500 hover:bg-red-100 text-xs font-bold transition-colors"
-                                    aria-label="Hapus device" title="Hapus">
+                                    aria-label="Hapus inkubator" title="Hapus">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
                                     </svg>
@@ -148,8 +110,8 @@
                 <% }); %>
             </div>
             <div id="filterEmptyMessage" class="hidden flex flex-col items-center justify-center py-16 bg-white/50 rounded-md border-2 border-dashed border-warm-border">
-                <p class="text-base text-gray-500 font-medium">Tidak ada perangkat yang cocok dengan filter.</p>
-                <button type="button" onclick="resetFilters()" class="mt-3 text-accent-green font-bold text-sm hover:underline">Reset Filter</button>
+                <p class="text-base text-gray-500 font-medium">Tidak ada inkubator yang cocok dengan pencarian.</p>
+                <button type="button" onclick="resetFilters()" class="mt-3 text-accent-green font-bold text-sm hover:underline">Reset Pencarian</button>
             </div>
         <% } else { %>
             <div class="flex flex-col items-center justify-center py-16 bg-white/50 rounded-md border-2 border-dashed border-warm-border px-4 text-center">
@@ -158,57 +120,48 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
                 </div>
-                <p class="text-base text-gray-500 font-medium">Belum ada perangkat untuk user <b><%= username %></b>.</p>
-                <button type="button" onclick="openModal()" class="mt-4 bg-accent-green hover:bg-[#2e5910] text-white px-5 py-2.5 rounded text-sm font-semibold transition-colors">Tambah Device Sekarang</button>
+                <p class="text-base text-gray-500 font-medium">Belum ada inkubator untuk user <b><%= username %></b>.</p>
+                <button type="button" onclick="openModal()" class="mt-4 bg-accent-green hover:bg-[#2e5910] text-white px-5 py-2.5 rounded text-sm font-semibold transition-colors">Tambah Inkubator Sekarang</button>
             </div>
         <% } %>
     </main>
 
-    <!-- Add Device Modal -->
+    <!-- Add Incubator Modal -->
     <div id="deviceModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" onclick="closeModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
             <div class="relative transform overflow-hidden rounded-md bg-white text-left shadow-[6px_6px_0_#1A1A1A] transition-all w-full sm:my-8 sm:max-w-md border-2 border-[#1A1A1A]">
                 <div class="bg-white px-6 py-6 sm:px-8 sm:py-8">
                     <div class="mb-5">
-                        <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="modal-title">Add New Device</h3>
-                        <p class="mt-1.5 text-sm text-gray-500">Isi form di bawah ini untuk menghubungkan perangkat baru.</p>
+                        <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="modal-title">Tambah Inkubator</h3>
+                        <p class="mt-1.5 text-sm text-gray-500">Isi form di bawah ini untuk menghubungkan pengendali inkubator baru.</p>
                     </div>
                     <form method="post" action="/devices" class="space-y-4">
                         <input type="hidden" name="redirect_to" value="/devices">
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Device</label>
-                            <input type="text" name="device_name" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="Cth: Inkubator Kandang 1" required>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Inkubator</label>
+                            <input type="text" name="name" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="Cth: Inkubator Kandang 1" required>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Tipe Device</label>
-                            <select name="device_type" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" required>
-                                <option value="" disabled selected>-- Pilih Tipe --</option>
-                                <% (deviceTypeOptions || []).forEach(o => { %>
-                                <option value="<%= o.value %>"><%= o.label %></option>
-                                <% }) %>
-                            </select>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker Host</label>
+                            <input type="text" name="broker_host" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="broker.hivemq.com" required>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker URL</label>
-                            <input type="text" name="broker_url" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="broker.hivemq.com" required>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Websocket Port</label>
-                            <input type="text" name="broker_port" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="8080" required>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker Port</label>
+                            <input type="number" name="broker_port" min="1" max="65535" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50" placeholder="8884" required>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQ User (Opsional)</label>
-                                <input type="text" name="mq_user" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50">
+                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQTT Username</label>
+                                <input type="text" name="mqtt_username" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQ Password</label>
-                                <input type="password" name="mq_pass" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50">
+                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQTT Password</label>
+                                <input type="password" name="mqtt_password" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50">
                             </div>
                         </div>
                         <div class="pt-3 flex flex-col gap-2.5">
-                            <button type="submit" name="add_device" class="w-full justify-center rounded bg-accent-green px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#2e5910] transition-all">Simpan Device</button>
+                            <button type="submit" name="add_device" class="w-full justify-center rounded bg-accent-green px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#2e5910] transition-all">Simpan Inkubator</button>
                             <button type="button" onclick="closeModal()" class="w-full justify-center rounded bg-white px-3 py-3 text-sm font-bold text-gray-500 shadow-sm ring-1 ring-inset ring-warm-border hover:bg-gray-50 transition-all">Batal</button>
                         </div>
                     </form>
@@ -217,51 +170,43 @@
         </div>
     </div>
 
-    <!-- Edit Device Modal -->
+    <!-- Edit Incubator Modal -->
     <div id="editDeviceModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="edit-modal-title" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" onclick="closeEditModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
             <div class="relative transform overflow-hidden rounded-md bg-white text-left shadow-[6px_6px_0_#1A1A1A] transition-all w-full sm:my-8 sm:max-w-md border-2 border-[#1A1A1A]">
                 <div class="bg-white px-6 py-6 sm:px-8 sm:py-8">
                     <div class="mb-5">
-                        <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="edit-modal-title">Edit Device</h3>
-                        <p class="mt-1.5 text-sm text-gray-500">Perbarui konfigurasi perangkat Anda.</p>
+                        <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="edit-modal-title">Edit Inkubator</h3>
+                        <p class="mt-1.5 text-sm text-gray-500">Perbarui konfigurasi inkubator Anda.</p>
                     </div>
                     <form method="post" action="/devices" class="space-y-4">
                         <input type="hidden" name="redirect_to" value="/devices">
-                        <input type="hidden" name="edit_device_id" id="edit_device_id">
+                        <input type="hidden" name="edit_device_uid" id="edit_device_uid">
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Device</label>
-                            <input type="text" name="edit_device_name" id="edit_device_name" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Inkubator</label>
+                            <input type="text" name="edit_name" id="edit_name" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Tipe Device</label>
-                            <select name="edit_device_type" id="edit_device_type" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
-                                <% (deviceTypeOptions || []).forEach(o => { %>
-                                <option value="<%= o.value %>"><%= o.label %></option>
-                                <% }) %>
-                            </select>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker Host</label>
+                            <input type="text" name="edit_broker_host" id="edit_broker_host" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker URL</label>
-                            <input type="text" name="edit_broker_url" id="edit_broker_url" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Websocket Port</label>
-                            <input type="text" name="edit_broker_port" id="edit_broker_port" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Broker Port</label>
+                            <input type="number" name="edit_broker_port" id="edit_broker_port" min="1" max="65535" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50" required>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQ User</label>
-                                <input type="text" name="edit_mq_user" id="edit_mq_user" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50">
+                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQTT Username</label>
+                                <input type="text" name="edit_mqtt_username" id="edit_mqtt_username" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQ Pass</label>
-                                <input type="password" name="edit_mq_pass" id="edit_mq_pass" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50">
+                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1.5">MQTT Password</label>
+                                <input type="password" name="edit_mqtt_password" id="edit_mqtt_password" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm py-2.5 px-3.5 bg-gray-50">
                             </div>
                         </div>
                         <div class="pt-3 flex flex-col gap-2.5">
-                            <button type="submit" name="edit_device" class="w-full justify-center rounded bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-all">Update Device</button>
+                            <button type="submit" name="edit_device" class="w-full justify-center rounded bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-all">Update Inkubator</button>
                             <button type="button" onclick="closeEditModal()" class="w-full justify-center rounded bg-white px-3 py-3 text-sm font-bold text-gray-500 shadow-sm ring-1 ring-inset ring-warm-border hover:bg-gray-50 transition-all">Batal</button>
                         </div>
                     </form>
@@ -320,13 +265,12 @@
         }
 
         function openEditModal(deviceData) {
-            document.getElementById('edit_device_id').value = deviceData.device_id;
-            document.getElementById('edit_device_name').value = deviceData.device_name || '';
-            document.getElementById('edit_device_type').value = deviceData.device_type || '';
-            document.getElementById('edit_broker_url').value = deviceData.broker_url || '';
+            document.getElementById('edit_device_uid').value = deviceData.device_uid || '';
+            document.getElementById('edit_name').value = deviceData.name || '';
+            document.getElementById('edit_broker_host').value = deviceData.broker_host || '';
             document.getElementById('edit_broker_port').value = deviceData.broker_port || '';
-            document.getElementById('edit_mq_user').value = deviceData.mq_user || '';
-            document.getElementById('edit_mq_pass').value = deviceData.mq_pass || '';
+            document.getElementById('edit_mqtt_username').value = deviceData.mqtt_username || '';
+            document.getElementById('edit_mqtt_password').value = deviceData.mqtt_password || '';
             document.getElementById('editDeviceModal').classList.remove('hidden');
         }
         function closeEditModal() {
@@ -359,11 +303,11 @@
                 listEl.innerHTML = users.map(u => {
                     const roleBadge = u.role === 'owner' ? 'bg-amber-100 text-amber-700' : u.role === 'operator' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700';
                     const unshareBtn = u.role !== 'owner'
-                        ? `<button type="button" onclick="unshareUser('${String(deviceId).replace(/'/g, "\\'")}', ${u.user_id})" class="text-red-500 hover:text-red-700 text-xs font-semibold ml-2">Cabut</button>`
+                        ? `<button type="button" onclick="unshareUser('${String(deviceId).replace(/'/g, "\\'")}', ${u.id})" class="text-red-500 hover:text-red-700 text-xs font-semibold ml-2">Cabut</button>`
                         : '';
                     return `<div class="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-sm">
                         <div class="flex items-center gap-2">
-                            <span class="text-sm font-semibold text-dark-text">${u.user_name}</span>
+                            <span class="text-sm font-semibold text-dark-text">${u.username}</span>
                             <span class="${roleBadge} px-2 py-0.5 rounded-sm border border-[#1A1A1A]/75 text-[10px] font-bold uppercase">${u.role}</span>
                         </div>
                         <div class="text-xs text-gray-400">
@@ -429,58 +373,26 @@
                     closeModal();
                     closeEditModal();
                     closeShareModal();
-                    closeFilterDropdown();
-                }
-            }, opts);
-            document.addEventListener('click', function(event) {
-                if (!event.target.closest('.filter-dropdown')) {
-                    closeFilterDropdown();
                 }
             }, opts);
         })();
 
-        // Filter
-        var filterTypeValue = '';
-        var filterDropdownMenu = document.getElementById('filterTypeMenu');
-        var filterDropdownLabel = document.getElementById('filterTypeLabel');
-        var filterDropdownArrow = document.getElementById('filterTypeArrow');
+        // Filter inkubator
         var filterSearch = document.getElementById('filterSearch');
         var manageCards = document.querySelectorAll('.manage-device-card');
         var emptyMessage = document.getElementById('filterEmptyMessage');
 
-        function toggleFilterDropdown(event) {
-            event.preventDefault();
-            event.stopPropagation();
-            filterDropdownMenu.classList.toggle('open');
-            filterDropdownArrow.style.transform = filterDropdownMenu.classList.contains('open') ? 'rotate(180deg)' : '';
-        }
-        function closeFilterDropdown() {
-            if (!filterDropdownMenu) return;
-            filterDropdownMenu.classList.remove('open');
-            if (filterDropdownArrow) filterDropdownArrow.style.transform = '';
-        }
-        function selectFilterType(value, label, btn) {
-            filterTypeValue = value;
-            filterDropdownLabel.textContent = label;
-            document.querySelectorAll('#filterTypeMenu button').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            closeFilterDropdown();
-            filterDevices();
-        }
         function resetFilters() {
             if (filterSearch) filterSearch.value = '';
-            const firstBtn = document.querySelector('#filterTypeMenu button:first-child');
-            if (firstBtn) selectFilterType('', 'Semua Tipe', firstBtn);
+            filterDevices();
         }
         function filterDevices() {
             const searchTerm = (filterSearch ? filterSearch.value : '').toLowerCase().trim();
             let visibleCount = 0;
             manageCards.forEach(card => {
                 const name = card.getAttribute('data-name');
-                const type = card.getAttribute('data-type');
                 const matchName = !searchTerm || name.includes(searchTerm);
-                const matchType = !filterTypeValue || type === filterTypeValue;
-                if (matchName && matchType) {
+                if (matchName) {
                     card.style.display = '';
                     visibleCount++;
                 } else {

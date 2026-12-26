@@ -1,29 +1,49 @@
 const pool = require('../src/config/db');
 const crypto = require('crypto');
 const deviceManager = require('../src/services/DeviceManager');
-const { getDashboardConfig, matchDeviceConfig, getDeviceTypesForFilter, getDeviceTypeOptions } = require('../src/device-types/registry');
+const { getDashboardConfig, matchDeviceConfig } = require('../src/device-types/registry');
 
-async function generateDeviceId() {
+async function generateDeviceUid() {
     for (let i = 0; i < 10; i++) {
         const candidate = 'inc-' + crypto.randomBytes(3).toString('hex');
-        const [rows] = await pool.query('SELECT 1 FROM device WHERE device_id = ?', [candidate]);
+        const [rows] = await pool.query('SELECT 1 FROM devices WHERE device_uid = ?', [candidate]);
         if (rows.length === 0) return candidate;
     }
     return 'inc-' + crypto.randomBytes(8).toString('hex');
 }
 
-class DeviceController {
-    async getUserDevicesProcessed(username) {
-        const [devices] = await pool.query(`
-            SELECT d.*, du.role
-            FROM device d
-            JOIN device_user du ON d.device_id = du.device_id
-            JOIN user u ON du.user_id = u.user_id
-            WHERE u.user_name = ?
-            ORDER BY d.device_id DESC
-        `, [username]);
+async function resolveIncubatorByUid(deviceUid) {
+    const [rows] = await pool.query(`
+        SELECT d.id, d.device_uid, d.name
+        FROM devices d
+        JOIN device_types t ON t.id = d.device_type_id
+        WHERE d.device_uid = ? AND t.code = 'esp32-inkubator'
+        LIMIT 1
+    `, [deviceUid]);
+    return rows[0] || null;
+}
 
-        const fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><path d="M12 2v20"/><path d="M2 12h20"/></svg>';
+class DeviceController {
+    async getUserDevicesProcessed(userId) {
+        const [devices] = await pool.query(`
+            SELECT d.id, d.device_uid, d.name, du.role,
+                   d.broker_host, d.broker_port, d.mqtt_username, d.mqtt_password,
+                   d.mac_address, d.created_at, d.updated_at,
+                   t.code AS device_type,
+                   COALESCE(cam.mac_address, cam.device_uid, d.mac_address) AS camera_mac
+            FROM device_users du
+            JOIN devices d ON d.id = du.device_id
+            JOIN device_types t ON t.id = d.device_type_id
+            LEFT JOIN devices cam ON cam.id = (
+                SELECT c.id FROM devices c
+                WHERE c.parent_device_id = d.id
+                ORDER BY c.id DESC LIMIT 1
+            )
+            WHERE du.user_id = ? AND t.code = 'esp32-inkubator'
+            ORDER BY d.id DESC
+        `, [userId]);
+
+        const fallbackIcon = '<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-accent-brown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a4 4 0 0 0-2 7.5M12 3v2M6.6 18.4l-1.4 1.4M18.8 4.2l-1.4 1.4M2 12h2M20 12h2M6.6 5.6l-1.4-1.4M18.8 19.8l-1.4-1.4"/></svg>';
 
         return devices.map(device => {
             const dashConfig = getDashboardConfig(device);
@@ -31,28 +51,26 @@ class DeviceController {
 
             return {
                 ...device,
-                id_val: device.device_id,
-                primary_key: 'device_id',
-                displayName: device.device_name || device.device_type,
-                link: dashConfig ? dashConfig.link : '#',
-                badge_color: dashConfig ? dashConfig.badge_color : 'bg-gray-100 text-gray-600',
+                id_val: device.device_uid,
+                primary_key: 'device_uid',
+                displayName: device.name || 'Inkubator',
+                link: dashConfig ? dashConfig.link : `/device/${device.device_uid}`,
+                badge_color: dashConfig ? dashConfig.badge_color : 'bg-[#FFF8EC] text-accent-brown border border-accent-brown/20',
                 current_icon: dashConfig ? dashConfig.icon : fallbackIcon,
-                filterType: typeConfig ? typeConfig.filterType : 'other',
+                filterType: typeConfig ? typeConfig.filterType : 'inkubator',
             };
         });
     }
 
     async getDashboard(req, res) {
         try {
-            const processedDevices = await this.getUserDevicesProcessed(req.session.username);
+            const processedDevices = await this.getUserDevicesProcessed(req.session.user_id);
 
             res.render('dashboard', {
-                page_title: 'UNIMQ - Dashboard',
+                page_title: 'UNIMQ - Dashboard Inkubator',
                 body_class: 'bg-cream-bg text-dark-text min-h-screen font-sans selection:bg-accent-green selection:text-white pb-20',
                 username: req.session.username,
                 devices: processedDevices,
-                deviceTypeFilters: getDeviceTypesForFilter(),
-                deviceTypeOptions: getDeviceTypeOptions(),
             });
         } catch (e) {
             console.error(e);
@@ -62,15 +80,13 @@ class DeviceController {
 
     async getManageDevices(req, res) {
         try {
-            const processedDevices = await this.getUserDevicesProcessed(req.session.username);
+            const processedDevices = await this.getUserDevicesProcessed(req.session.user_id);
 
             res.render('devices', {
-                page_title: 'UNIMQ - Kelola Perangkat',
+                page_title: 'UNIMQ - Kelola Inkubator',
                 body_class: 'bg-cream-bg text-dark-text min-h-screen font-sans selection:bg-accent-green selection:text-white pb-20',
                 username: req.session.username,
                 devices: processedDevices,
-                deviceTypeFilters: getDeviceTypesForFilter(),
-                deviceTypeOptions: getDeviceTypeOptions(),
             });
         } catch (e) {
             console.error(e);
@@ -81,50 +97,96 @@ class DeviceController {
     async handleDashboardPost(req, res, defaultRedirect = '/dashboard') {
         const redirectTo = req.body.redirect_to === '/devices' ? '/devices' : defaultRedirect;
         try {
-            const id_pemilik = req.session.user_id;
-            
+            const ownerId = req.session.user_id;
+
             if (req.body.add_device !== undefined) {
-                const { device_name, device_type, broker_url, mq_user, mq_pass, broker_port } = req.body;
-                const newDeviceId = await generateDeviceId();
-                await pool.query(
-                    "INSERT INTO device (device_id, device_name, broker_url, mq_user, mq_pass, device_type, broker_port) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    [newDeviceId, device_name, broker_url, mq_user, mq_pass, device_type, broker_port]
-                );
-                await pool.query(
-                    "INSERT INTO device_user (device_id, user_id, role, shared_by) VALUES (?, ?, 'owner', NULL)",
-                    [newDeviceId, id_pemilik]
-                );
-                req.session.toast = { type: 'success', message: 'Berhasil tambah device!' };
-                deviceManager.syncDevices();
-            } else if (req.body.edit_device !== undefined) {
-                const { edit_device_id, edit_device_name, edit_device_type, edit_broker_url, edit_broker_port, edit_mq_user, edit_mq_pass } = req.body;
-                const [ownerCheck] = await pool.query(
-                    "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                    [edit_device_id, id_pemilik]
-                );
-                if (ownerCheck.length === 0) {
-                    req.session.toast = { type: 'error', message: 'Hanya owner yang bisa edit device!' };
+                const name = (req.body.name || req.body.device_name || '').trim();
+                const brokerHost = (req.body.broker_host || req.body.broker_url || '').trim();
+                const brokerPort = parseInt(req.body.broker_port, 10);
+                const mqttUsername = (req.body.mqtt_username ?? req.body.mq_user ?? '').trim() || null;
+                const mqttPassword = (req.body.mqtt_password ?? req.body.mq_pass ?? '').trim() || null;
+
+                if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
+                    req.session.toast = { type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' };
                     return res.redirect(redirectTo);
                 }
-                await pool.query(
-                    "UPDATE device SET device_name=?, device_type=?, broker_url=?, broker_port=?, mq_user=?, mq_pass=? WHERE device_id=?",
-                    [edit_device_name, edit_device_type, edit_broker_url, edit_broker_port, edit_mq_user, edit_mq_pass, edit_device_id]
+
+                const [typeRows] = await pool.query(
+                    "SELECT id FROM device_types WHERE code = 'esp32-inkubator' LIMIT 1"
                 );
-                req.session.toast = { type: 'success', message: 'Berhasil update device!' };
+                if (typeRows.length === 0) {
+                    req.session.toast = { type: 'error', message: 'Tipe perangkat esp32-inkubator belum terdaftar di database!' };
+                    return res.redirect(redirectTo);
+                }
+
+                const newDeviceUid = await generateDeviceUid();
+                const [insertResult] = await pool.query(
+                    `INSERT INTO devices (device_uid, device_type_id, name, broker_host, broker_port, mqtt_username, mqtt_password)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                    [newDeviceUid, typeRows[0].id, name, brokerHost, brokerPort, mqttUsername, mqttPassword]
+                );
+                await pool.query(
+                    "INSERT INTO device_users (device_id, user_id, role, shared_by) VALUES (?, ?, 'owner', NULL)",
+                    [insertResult.insertId, ownerId]
+                );
+                req.session.toast = { type: 'success', message: 'Berhasil menambah inkubator!' };
+                deviceManager.syncDevices();
+            } else if (req.body.edit_device !== undefined) {
+                const deviceUid = (req.body.edit_device_uid || req.body.edit_device_id || '').trim();
+                const name = (req.body.edit_name || req.body.edit_device_name || '').trim();
+                const brokerHost = (req.body.edit_broker_host || req.body.edit_broker_url || '').trim();
+                const brokerPort = parseInt(req.body.edit_broker_port, 10);
+                const mqttUsername = (req.body.edit_mqtt_username ?? req.body.edit_mq_user ?? '').trim() || null;
+                const mqttPassword = (req.body.edit_mqtt_password ?? req.body.edit_mq_pass ?? '').trim() || null;
+
+                if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
+                    req.session.toast = { type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' };
+                    return res.redirect(redirectTo);
+                }
+
+                const device = await resolveIncubatorByUid(deviceUid);
+                if (!device) {
+                    req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
+                    return res.redirect(redirectTo);
+                }
+
+                const [ownerCheck] = await pool.query(
+                    "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                    [device.id, ownerId]
+                );
+                if (ownerCheck.length === 0) {
+                    req.session.toast = { type: 'error', message: 'Hanya owner yang bisa edit inkubator!' };
+                    return res.redirect(redirectTo);
+                }
+
+                await pool.query(
+                    "UPDATE devices SET name = ?, broker_host = ?, broker_port = ?, mqtt_username = ?, mqtt_password = ? WHERE id = ?",
+                    [name, brokerHost, brokerPort, mqttUsername, mqttPassword, device.id]
+                );
+                await pool.query(
+                    "UPDATE devices SET broker_host = ?, broker_port = ?, mqtt_username = ?, mqtt_password = ? WHERE parent_device_id = ?",
+                    [brokerHost, brokerPort, mqttUsername, mqttPassword, device.id]
+                );
+                req.session.toast = { type: 'success', message: 'Berhasil memperbarui inkubator!' };
                 deviceManager.syncDevices();
             } else if (req.body.btn_hapus_pintar !== undefined) {
                 const { id_hapus_target, nama_kolom_target } = req.body;
-                if (nama_kolom_target === 'device_id') {
-                    const [ownerCheck] = await pool.query(
-                        "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                        [id_hapus_target, id_pemilik]
-                    );
-                    if (ownerCheck.length === 0) {
-                        req.session.toast = { type: 'error', message: 'Hanya owner yang bisa hapus device!' };
+                if (nama_kolom_target === 'device_uid' || nama_kolom_target === 'device_id') {
+                    const device = await resolveIncubatorByUid(id_hapus_target);
+                    if (!device) {
+                        req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
                         return res.redirect(redirectTo);
                     }
-                    await pool.query("DELETE FROM device WHERE device_id = ?", [id_hapus_target]);
-                    req.session.toast = { type: 'success', message: 'Berhasil! Device terhapus.' };
+                    const [ownerCheck] = await pool.query(
+                        "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                        [device.id, ownerId]
+                    );
+                    if (ownerCheck.length === 0) {
+                        req.session.toast = { type: 'error', message: 'Hanya owner yang bisa hapus inkubator!' };
+                        return res.redirect(redirectTo);
+                    }
+                    await pool.query("DELETE FROM devices WHERE id = ?", [device.id]);
+                    req.session.toast = { type: 'success', message: 'Berhasil! Inkubator terhapus.' };
                     deviceManager.syncDevices();
                 }
             }
@@ -137,10 +199,18 @@ class DeviceController {
     async apiGetDevices(req, res) {
         try {
             const [devices] = await pool.query(`
-                SELECT d.*, du.role
-                FROM device d
-                JOIN device_user du ON d.device_id = du.device_id
-                WHERE du.user_id = ?
+                SELECT d.id, d.device_uid, d.name, du.role,
+                       d.broker_host, d.broker_port, d.mqtt_username, d.mqtt_password,
+                       COALESCE(cam.mac_address, cam.device_uid, d.mac_address) AS camera_mac
+                FROM device_users du
+                JOIN devices d ON d.id = du.device_id
+                JOIN device_types t ON t.id = d.device_type_id
+                LEFT JOIN devices cam ON cam.id = (
+                    SELECT c.id FROM devices c
+                    WHERE c.parent_device_id = d.id
+                    ORDER BY c.id DESC LIMIT 1
+                )
+                WHERE du.user_id = ? AND t.code = 'esp32-inkubator'
             `, [req.user.user_id]);
             res.json(devices);
         } catch (e) {
@@ -151,21 +221,27 @@ class DeviceController {
     async shareDevice(req, res) {
         const redirectTo = (req.body.return_to === '/devices' || req.query.return_to === 'devices') ? '/devices' : '/dashboard';
         try {
-            const device_id = req.params.id;
-            const owner_id = req.session.user_id;
+            const deviceUid = req.params.id;
+            const ownerId = req.session.user_id;
             const { username, role } = req.body;
 
+            const device = await resolveIncubatorByUid(deviceUid);
+            if (!device) {
+                req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
+                return res.redirect(redirectTo);
+            }
+
             const [ownerCheck] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                [device_id, owner_id]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                [device.id, ownerId]
             );
             if (ownerCheck.length === 0) {
-                req.session.toast = { type: 'error', message: 'Hanya owner yang bisa share device!' };
+                req.session.toast = { type: 'error', message: 'Hanya owner yang bisa share inkubator!' };
                 return res.redirect(redirectTo);
             }
 
             const [targetUser] = await pool.query(
-                "SELECT user_id FROM user WHERE user_name = ?",
+                "SELECT id FROM users WHERE username = ?",
                 [username]
             );
             if (targetUser.length === 0) {
@@ -173,28 +249,28 @@ class DeviceController {
                 return res.redirect(redirectTo);
             }
 
-            const targetUserId = targetUser[0].user_id;
-            if (targetUserId === owner_id) {
+            const targetUserId = targetUser[0].id;
+            if (targetUserId === ownerId) {
                 req.session.toast = { type: 'error', message: 'Tidak bisa share ke diri sendiri!' };
                 return res.redirect(redirectTo);
             }
 
             const [existing] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ?",
-                [device_id, targetUserId]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ?",
+                [device.id, targetUserId]
             );
             if (existing.length > 0) {
-                req.session.toast = { type: 'error', message: 'Device sudah dishare ke user ini!' };
+                req.session.toast = { type: 'error', message: 'Inkubator sudah dibagikan ke user ini!' };
                 return res.redirect(redirectTo);
             }
 
             const validRole = ['viewer', 'operator'].includes(role) ? role : 'viewer';
             await pool.query(
-                "INSERT INTO device_user (device_id, user_id, role, shared_by) VALUES (?, ?, ?, ?)",
-                [device_id, targetUserId, validRole, owner_id]
+                "INSERT INTO device_users (device_id, user_id, role, shared_by) VALUES (?, ?, ?, ?)",
+                [device.id, targetUserId, validRole, ownerId]
             );
 
-            req.session.toast = { type: 'success', message: `Device berhasil dishare ke ${username} sebagai ${validRole}!` };
+            req.session.toast = { type: 'success', message: `Inkubator berhasil dibagikan ke ${username} sebagai ${validRole}!` };
             res.redirect(redirectTo);
         } catch (e) {
             req.session.toast = { type: 'error', message: 'Share failed: ' + e.message };
@@ -205,22 +281,28 @@ class DeviceController {
     async unshareDevice(req, res) {
         const redirectTo = (req.body.return_to === '/devices' || req.query.return_to === 'devices') ? '/devices' : '/dashboard';
         try {
-            const device_id = req.params.id;
-            const user_id = req.params.userId;
-            const owner_id = req.session.user_id;
+            const deviceUid = req.params.id;
+            const targetUserId = req.params.userId;
+            const ownerId = req.session.user_id;
+
+            const device = await resolveIncubatorByUid(deviceUid);
+            if (!device) {
+                req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
+                return res.redirect(redirectTo);
+            }
 
             const [ownerCheck] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                [device_id, owner_id]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                [device.id, ownerId]
             );
             if (ownerCheck.length === 0) {
-                req.session.toast = { type: 'error', message: 'Hanya owner yang bisa unshare device!' };
+                req.session.toast = { type: 'error', message: 'Hanya owner yang bisa cabut akses!' };
                 return res.redirect(redirectTo);
             }
 
             await pool.query(
-                "DELETE FROM device_user WHERE device_id = ? AND user_id = ? AND role != 'owner'",
-                [device_id, user_id]
+                "DELETE FROM device_users WHERE device_id = ? AND user_id = ? AND role != 'owner'",
+                [device.id, targetUserId]
             );
 
             req.session.toast = { type: 'success', message: 'Akses user berhasil dicabut!' };
@@ -233,26 +315,29 @@ class DeviceController {
 
     async getDeviceUsers(req, res) {
         try {
-            const device_id = req.params.id;
-            const user_id = req.session.user_id;
+            const deviceUid = req.params.id;
+            const userId = req.session.user_id;
+
+            const device = await resolveIncubatorByUid(deviceUid);
+            if (!device) return res.status(404).json({ error: 'Device not found' });
 
             const [accessCheck] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                [device_id, user_id]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                [device.id, userId]
             );
             if (accessCheck.length === 0) {
                 return res.status(403).json({ error: 'Forbidden' });
             }
 
             const [users] = await pool.query(`
-                SELECT u.user_id, u.user_name, du.role, du.created_at,
-                       su.user_name AS shared_by_name
-                FROM device_user du
-                JOIN user u ON du.user_id = u.user_id
-                LEFT JOIN user su ON du.shared_by = su.user_id
+                SELECT u.id, u.username, du.role, du.created_at,
+                       su.username AS shared_by_name
+                FROM device_users du
+                JOIN users u ON du.user_id = u.id
+                LEFT JOIN users su ON du.shared_by = su.id
                 WHERE du.device_id = ?
                 ORDER BY du.role ASC, du.created_at DESC
-            `, [device_id]);
+            `, [device.id]);
 
             res.json(users);
         } catch (e) {
@@ -262,34 +347,37 @@ class DeviceController {
 
     async apiShareDevice(req, res) {
         try {
-            const device_id = req.params.id;
-            const owner_id = req.user.user_id;
+            const deviceUid = req.params.id;
+            const ownerId = req.user.user_id;
             const { username, role } = req.body;
 
+            const device = await resolveIncubatorByUid(deviceUid);
+            if (!device) return res.status(404).json({ error: 'Device not found' });
+
             const [ownerCheck] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                [device_id, owner_id]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                [device.id, ownerId]
             );
             if (ownerCheck.length === 0) {
                 return res.status(403).json({ error: 'Only owner can share device' });
             }
 
             const [targetUser] = await pool.query(
-                "SELECT user_id FROM user WHERE user_name = ?",
+                "SELECT id FROM users WHERE username = ?",
                 [username]
             );
             if (targetUser.length === 0) {
                 return res.status(404).json({ error: 'User not found' });
             }
 
-            const targetUserId = targetUser[0].user_id;
-            if (targetUserId === owner_id) {
+            const targetUserId = targetUser[0].id;
+            if (targetUserId === ownerId) {
                 return res.status(400).json({ error: 'Cannot share to yourself' });
             }
 
             const [existing] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ?",
-                [device_id, targetUserId]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ?",
+                [device.id, targetUserId]
             );
             if (existing.length > 0) {
                 return res.status(409).json({ error: 'Device already shared to this user' });
@@ -297,8 +385,8 @@ class DeviceController {
 
             const validRole = ['viewer', 'operator'].includes(role) ? role : 'viewer';
             await pool.query(
-                "INSERT INTO device_user (device_id, user_id, role, shared_by) VALUES (?, ?, ?, ?)",
-                [device_id, targetUserId, validRole, owner_id]
+                "INSERT INTO device_users (device_id, user_id, role, shared_by) VALUES (?, ?, ?, ?)",
+                [device.id, targetUserId, validRole, ownerId]
             );
 
             res.json({ message: `Device shared to ${username} as ${validRole}` });
@@ -309,21 +397,24 @@ class DeviceController {
 
     async apiUnshareDevice(req, res) {
         try {
-            const device_id = req.params.id;
-            const target_user_id = req.params.userId;
-            const owner_id = req.user.user_id;
+            const deviceUid = req.params.id;
+            const targetUserId = req.params.userId;
+            const ownerId = req.user.user_id;
+
+            const device = await resolveIncubatorByUid(deviceUid);
+            if (!device) return res.status(404).json({ error: 'Device not found' });
 
             const [ownerCheck] = await pool.query(
-                "SELECT 1 FROM device_user WHERE device_id = ? AND user_id = ? AND role = 'owner'",
-                [device_id, owner_id]
+                "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
+                [device.id, ownerId]
             );
             if (ownerCheck.length === 0) {
                 return res.status(403).json({ error: 'Only owner can unshare device' });
             }
 
             await pool.query(
-                "DELETE FROM device_user WHERE device_id = ? AND user_id = ? AND role != 'owner'",
-                [device_id, target_user_id]
+                "DELETE FROM device_users WHERE device_id = ? AND user_id = ? AND role != 'owner'",
+                [device.id, targetUserId]
             );
 
             res.json({ message: 'User access revoked' });

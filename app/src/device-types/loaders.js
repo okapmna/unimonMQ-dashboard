@@ -4,12 +4,14 @@ const deviceSettings = require('../services/deviceSettings');
 const fertilityService = require('../services/fertility');
 
 const loaders = {
-  incubator: async (deviceId) => {
+  incubator: async (device) => {
+    const deviceId = typeof device === 'object' ? device.id : device;
+
     // Target tersimpan (terakhir diatur dari dashboard, walau perangkat offline)
     const saved_targets = await deviceSettings.getSettings(deviceId);
 
     const [logs] = await pool.query(
-      "SELECT data, created_at FROM device_logs WHERE device_id = ? AND JSON_EXTRACT(data, '$.temp.avg') IS NOT NULL ORDER BY created_at DESC LIMIT 15",
+      "SELECT payload, created_at FROM device_logs WHERE device_id = ? AND JSON_EXTRACT(payload, '$.temp.avg') IS NOT NULL ORDER BY created_at DESC LIMIT 15",
       [deviceId]
     );
 
@@ -23,8 +25,8 @@ const loaders = {
 
     logs.forEach(row => {
       try {
-        const data = JSON.parse(row.data);
-        if (data.temp && data.temp.avg !== undefined) {
+        const data = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        if (data && data.temp && data.temp.avg !== undefined) {
           chart_labels.push(row.created_at);
           chart_temp_avg.push(data.temp.avg);
           chart_temp_high.push(data.temp.high);
@@ -36,11 +38,17 @@ const loaders = {
       } catch (e) {}
     });
 
-    // Ambil riwayat foto kamera untuk inkubator ini
+    // Ambil riwayat foto kamera dan hasil fertilitas untuk inkubator ini
     let camPhotos = [];
     try {
       const [photos] = await pool.query(
-        "SELECT * FROM camera_captures WHERE incubator_id = ? OR device_id = ? ORDER BY captured_at DESC LIMIT 50",
+        `SELECT id, device_id, incubator_device_id, file_name, file_path, file_size,
+                trigger_source, captured_at, fertility_status, fertility_result,
+                fertility_annotated_path, fertility_error
+         FROM camera_captures
+         WHERE incubator_device_id = ? OR (incubator_device_id IS NULL AND device_id = ?)
+         ORDER BY captured_at DESC
+         LIMIT 20`,
         [deviceId, deviceId]
       );
       camPhotos = photos.map((photo) => {
@@ -51,6 +59,9 @@ const loaders = {
               ? JSON.parse(photo.fertility_result)
               : photo.fertility_result;
           } catch (e) {}
+        }
+        if (fertility && !fertility.annotated_path && photo.fertility_annotated_path) {
+          fertility.annotated_path = photo.fertility_annotated_path;
         }
         if (!fertility && photo.fertility_status === 'processing') {
           fertility = { status: 'processing' };
@@ -79,17 +90,14 @@ const loaders = {
       fertility_enabled: fertilityService.isEnabled()
     };
   },
-  smartlamp: async (deviceId) => {
-    return {};
-  },
 };
 
 async function loadDeviceViewData(device) {
-  const config = matchDeviceConfig(device.device_type);
+  const config = matchDeviceConfig(device.device_type || 'esp32-inkubator');
   if (!config) return {};
   const loader = loaders[config.key];
   if (!loader) return {};
-  return loader(device.device_id);
+  return loader(device);
 }
 
 module.exports = { loadDeviceViewData, loaders };

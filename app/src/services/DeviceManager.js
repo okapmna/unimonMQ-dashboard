@@ -1,17 +1,10 @@
 const mqtt = require('mqtt');
 const pool = require('../config/db');
 const eventBus = require('./eventBus');
-const { matchDeviceConfig, getTopicConfig } = require('../device-types/registry');
+const { getTopicConfig } = require('../device-types/registry');
 const deviceSettings = require('./deviceSettings');
 const { handleIncubator } = require('../handlers/incubator');
-const { handleSmartlamp } = require('../handlers/smartlamp');
 const { handleEspcam } = require('../handlers/espcam');
-
-const handlerMap = {
-  incubator: handleIncubator,
-  smartlamp: handleSmartlamp,
-  espcam: handleEspcam,
-};
 
 class DeviceManager {
   constructor() {
@@ -22,22 +15,83 @@ class DeviceManager {
 
   async syncDevices() {
     try {
-      const [rows] = await pool.query('SELECT * FROM device');
-      const currentDeviceIds = rows.map((r) => r.device_id.toString());
-      
-      for (const device of rows) {
-        this.deviceInfo[device.device_id] = device;
-        if (!this.mqttClients[device.device_id]) {
-          this.connectDevice(device);
+      const [incubators] = await pool.query(`
+        SELECT d.id, d.device_uid, d.name, d.mac_address,
+               d.broker_host, d.broker_port, d.mqtt_username, d.mqtt_password,
+               t.code AS device_type
+        FROM devices d
+        JOIN device_types t ON t.id = d.device_type_id
+        WHERE t.code = 'esp32-inkubator'
+      `);
+
+      const [cameras] = await pool.query(`
+        SELECT id, parent_device_id, device_uid, mac_address
+        FROM devices
+        WHERE parent_device_id IS NOT NULL
+        ORDER BY id DESC
+      `);
+
+      const camByParent = {};
+      for (const cam of cameras) {
+        if (!camByParent[cam.parent_device_id]) {
+          camByParent[cam.parent_device_id] = cam.mac_address || cam.device_uid || null;
         }
       }
-      
-      for (const id in this.mqttClients) {
-        if (!currentDeviceIds.includes(id)) {
-          console.log(`[System] Removing device ${id}`);
-          if (this.mqttClients[id]) this.mqttClients[id].end();
-          delete this.mqttClients[id];
-          delete this.deviceBuffers[id];
+
+      const rows = incubators.map((d) => ({
+        ...d,
+        camera_mac: camByParent[d.id] || d.mac_address || null,
+      }));
+
+      const currentDeviceUids = rows.map((r) => r.device_uid);
+
+      for (const device of rows) {
+        const uid = device.device_uid;
+        const prev = this.deviceInfo[uid];
+        const existingClient = this.mqttClients[uid];
+
+        if (!existingClient) {
+          this.connectDevice(device);
+          continue;
+        }
+
+        const brokerChanged = prev && (
+          prev.broker_host !== device.broker_host ||
+          Number(prev.broker_port) !== Number(device.broker_port) ||
+          (prev.mqtt_username || '') !== (device.mqtt_username || '') ||
+          (prev.mqtt_password || '') !== (device.mqtt_password || '')
+        );
+
+        if (brokerChanged) {
+          console.log(`[Device ${uid}] Broker config changed, reconnecting...`);
+          existingClient.end(true);
+          delete this.mqttClients[uid];
+          this.connectDevice(device);
+          continue;
+        }
+
+        const oldMac = prev ? prev.camera_mac : null;
+        const newMac = device.camera_mac;
+        this.deviceInfo[uid] = device;
+
+        if (oldMac !== newMac && existingClient.connected) {
+          if (oldMac) {
+            existingClient.unsubscribe([`camera/${oldMac}/data`, `camera/${oldMac}/status`]);
+          }
+          if (newMac) {
+            existingClient.subscribe([`camera/${newMac}/data`, `camera/${newMac}/status`]);
+            console.log(`[Device ${uid}] Subscribed paired camera topics for ${newMac}`);
+          }
+        }
+      }
+
+      for (const uid in this.mqttClients) {
+        if (!currentDeviceUids.includes(uid)) {
+          console.log(`[System] Removing device ${uid}`);
+          if (this.mqttClients[uid]) this.mqttClients[uid].end();
+          delete this.mqttClients[uid];
+          delete this.deviceBuffers[uid];
+          delete this.deviceInfo[uid];
         }
       }
     } catch (err) {
@@ -46,32 +100,33 @@ class DeviceManager {
   }
 
   connectDevice(device) {
+    const uid = device.device_uid;
+    const port = parseInt(device.broker_port, 10) || 1883;
     let brokerUrl;
-    const port = parseInt(device.broker_port) || 1883;
     if (port === 1883) {
-      brokerUrl = `mqtt://${device.broker_url}:${port}`;
+      brokerUrl = `mqtt://${device.broker_host}:${port}`;
     } else if (port === 8883) {
-      brokerUrl = `mqtts://${device.broker_url}:${port}`;
+      brokerUrl = `mqtts://${device.broker_host}:${port}`;
     } else if (port === 8884) {
-      brokerUrl = `wss://${device.broker_url}:${port}/mqtt`;
+      brokerUrl = `wss://${device.broker_host}:${port}/mqtt`;
     } else if (port === 8000) {
-      brokerUrl = `ws://${device.broker_url}:${port}/mqtt`;
+      brokerUrl = `ws://${device.broker_host}:${port}/mqtt`;
     } else {
-      brokerUrl = `wss://${device.broker_url}:${port}/mqtt`;
+      brokerUrl = `wss://${device.broker_host}:${port}/mqtt`;
     }
-    
-    console.log(`[Device ${device.device_id}] Connecting to ${brokerUrl}...`);
-    
+
+    console.log(`[Device ${uid}] Connecting to ${brokerUrl}...`);
+
     const client = mqtt.connect(brokerUrl, {
-      clientId: `worker_${device.device_id}_${Math.random().toString(16).substr(2, 4)}`,
-      username: device.mq_user,
-      password: device.mq_pass,
+      clientId: `worker_${uid}_${Math.random().toString(16).substr(2, 4)}`,
+      username: device.mqtt_username || undefined,
+      password: device.mqtt_password || undefined,
       reconnectPeriod: 5000,
     });
 
-    this.mqttClients[device.device_id] = client;
-    this.deviceInfo[device.device_id] = device;
-    this.deviceBuffers[device.device_id] = {
+    this.mqttClients[uid] = client;
+    this.deviceInfo[uid] = device;
+    this.deviceBuffers[uid] = {
       type: device.device_type,
       temps: [],
       hums: [],
@@ -80,72 +135,67 @@ class DeviceManager {
     };
 
     client.on('connect', async () => {
-      console.log(`[Device ${device.device_id}] CONNECTED! Waiting for messages...`);
+      console.log(`[Device ${uid}] CONNECTED! Waiting for messages...`);
 
-      const topicConfig = getTopicConfig(device);
+      const currentDevice = this.deviceInfo[uid] || device;
+      const topicConfig = getTopicConfig(currentDevice);
       if (topicConfig) {
         const topics = Array.isArray(topicConfig.subscribe) ? topicConfig.subscribe : [topicConfig.subscribe];
         topics.forEach(t => client.subscribe(t));
-        console.log(`[Device ${device.device_id}] Subscribed to: ${topics.join(', ')}`);
+        console.log(`[Device ${uid}] Subscribed to: ${topics.join(', ')}`);
       }
 
       // Terapkan target yang disimpan saat dashboard (mis. diubah ketika inkubator offline)
       // begitu perangkat tersambung kembali ke broker.
       try {
-        const savedCmd = deviceSettings.toCommand(await deviceSettings.getSettings(device.device_id));
+        const savedCmd = deviceSettings.toCommand(await deviceSettings.getSettings(currentDevice.id));
         if (savedCmd && topicConfig) {
           client.publish(topicConfig.publish, JSON.stringify(savedCmd));
-          console.log(`[Device ${device.device_id}] Saved targets pushed on connect: ${JSON.stringify(savedCmd)}`);
+          console.log(`[Device ${uid}] Saved targets pushed on connect: ${JSON.stringify(savedCmd)}`);
         }
       } catch (e) {
-        console.error(`[Device ${device.device_id}] Push saved targets error:`, e.message);
+        console.error(`[Device ${uid}] Push saved targets error:`, e.message);
       }
     });
 
     client.on('message', async (topic, message) => {
       const rawMsg = message.toString();
-      console.log(`[Device ${device.device_id}] Received message on [${topic}]: ${rawMsg}`);
+      console.log(`[Device ${uid}] Received message on [${topic}]: ${rawMsg}`);
 
       try {
         const data = JSON.parse(rawMsg);
-        const buffer = this.deviceBuffers[device.device_id];
+        const buffer = this.deviceBuffers[uid];
+        const currentDevice = this.deviceInfo[uid] || device;
         if (!buffer) return;
 
         // Broadcast to Socket.IO clients via event bus
         eventBus.emit('device-data', {
-          deviceId: device.device_id,
+          deviceId: uid,
           topic,
           data
         });
 
         // Jika pesan datang dari kamera (topik camera/... atau data status kamera)
-        if (topic.includes('camera') || data.status === 'cam_online' || data.camera_mac || (device.camera_mac && topic.includes(device.camera_mac))) {
-          const espcamHandler = handlerMap['espcam'];
-          if (espcamHandler) {
-            await espcamHandler(device, data, buffer);
-          }
+        if (topic.includes('camera') || data.status === 'cam_online' || data.camera_mac || (currentDevice.camera_mac && topic.includes(currentDevice.camera_mac))) {
+          await handleEspcam(currentDevice, data, buffer);
         } else {
-          const handlerConfig = matchDeviceConfig(device.device_type);
-          const handler = handlerConfig ? handlerMap[handlerConfig.key] : null;
-          if (handler) {
-            await handler(device, data, buffer);
-          }
+          await handleIncubator(currentDevice, data, buffer);
         }
       } catch (e) {
-        console.error(`[Device ${device.device_id}] JSON Parse/Process Error:`, e.message);
+        console.error(`[Device ${uid}] JSON Parse/Process Error:`, e.message);
       }
     });
 
     client.on('error', (err) => {
       if (!err.message.includes('Not authorized')) {
-        console.log(`[Device ${device.device_id}] Connection Error: ${err.message}`);
+        console.log(`[Device ${uid}] Connection Error: ${err.message}`);
       }
     });
   }
-  
-  publish(deviceId, payload, topicOverride = null) {
-    const client = this.mqttClients[deviceId];
-    const device = this.deviceInfo[deviceId];
+
+  publish(deviceUid, payload, topicOverride = null) {
+    const client = this.mqttClients[deviceUid];
+    const device = this.deviceInfo[deviceUid];
     if (!client || !client.connected || !device) return false;
 
     const topicConfig = getTopicConfig(device);
@@ -154,25 +204,25 @@ class DeviceManager {
     const targetTopic = topicOverride || topicConfig.publish;
     const msg = typeof payload === 'string' ? payload : JSON.stringify(payload);
     client.publish(targetTopic, msg);
-    console.log(`[Device ${deviceId}] Published to [${targetTopic}]: ${msg}`);
+    console.log(`[Device ${deviceUid}] Published to [${targetTopic}]: ${msg}`);
     return true;
   }
 
-  requestCameraPing(deviceId) {
-    const device = this.deviceInfo[deviceId];
+  requestCameraPing(deviceUid) {
+    const device = this.deviceInfo[deviceUid];
     if (!device) return false;
 
     const pingPayload = JSON.stringify({
       action: 'ping',
-      incubator_id: deviceId,
+      incubator_id: deviceUid,
       timestamp: Date.now()
     });
 
     if (device.camera_mac) {
-      this.publish(deviceId, pingPayload, `camera/${device.camera_mac}/con`);
+      this.publish(deviceUid, pingPayload, `camera/${device.camera_mac}/con`);
     }
-    this.publish(deviceId, pingPayload, `incubator/${deviceId}/con`);
-    console.log(`[Device ${deviceId}] Ping sent to camera (MAC: ${device.camera_mac || 'none'})`);
+    this.publish(deviceUid, pingPayload, `incubator/${deviceUid}/con`);
+    console.log(`[Device ${deviceUid}] Ping sent to camera (MAC: ${device.camera_mac || 'none'})`);
     return true;
   }
 

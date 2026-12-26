@@ -18,7 +18,7 @@
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
         </svg>
-        <span>Perangkat</span>
+        <span>Inkubator</span>
     </a>
     <a href="/profile" data-nav="/profile" data-pjax
         class="nav-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
@@ -49,15 +49,15 @@
             </svg>
             Dashboard
         </a>
-        <p class="px-3 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Perangkat Saya</p>
+        <p class="px-3 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Inkubator Saya</p>
         <% (typeof sidebar_devices !== 'undefined' ? sidebar_devices : []).forEach(d => { %>
         <a href="<%= d.link %>" data-nav="<%= d.link %>" class="nav-link flex flex-col px-3 py-2 rounded hover:bg-gray-100 transition-colors group">
-            <span class="text-sm font-semibold text-gray-700 group-hover:text-dark-text truncate"><%= d.device_name %></span>
-            <span class="text-[10px] font-mono text-gray-400 truncate"><%= d.device_id %></span>
+            <span class="text-sm font-semibold text-gray-700 group-hover:text-dark-text truncate"><%= d.name %></span>
+            <span class="text-[10px] font-mono text-gray-400 truncate"><%= d.device_uid %></span>
         </a>
         <% }) %>
         <% if (typeof sidebar_devices === 'undefined' || !sidebar_devices.length) { %>
-        <p class="px-3 text-xs text-gray-400">Belum ada perangkat.</p>
+        <p class="px-3 text-xs text-gray-400">Belum ada inkubator.</p>
         <% } %>
     </nav>
     <div class="px-3 py-3 border-t border-warm-border-soft">

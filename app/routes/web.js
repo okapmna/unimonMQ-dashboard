@@ -8,24 +8,24 @@ const pool = require('../src/config/db');
 const { matchDeviceConfig, getDashboardConfig } = require('../src/device-types/registry');
 const { loadDeviceViewData } = require('../src/device-types/loaders');
 
-// Sidebar: daftar perangkat user untuk panel navigasi
+// Sidebar: daftar inkubator milik pengguna untuk panel navigasi
 router.use(async (req, res, next) => {
     if (!req.session || !req.session.user_id) return next();
     try {
         const [rows] = await pool.query(`
-            SELECT d.device_id, d.device_name, d.device_type
-            FROM device d
-            JOIN device_user du ON d.device_id = du.device_id
-            JOIN user u ON du.user_id = u.user_id
-            WHERE u.user_id = ?
-            ORDER BY d.device_name
+            SELECT d.id, d.device_uid, d.name, t.code AS device_type
+            FROM device_users du
+            JOIN devices d ON d.id = du.device_id
+            JOIN device_types t ON t.id = d.device_type_id
+            WHERE du.user_id = ? AND t.code = 'esp32-inkubator'
+            ORDER BY d.name
         `, [req.session.user_id]);
         res.locals.sidebar_devices = rows.map(d => {
             const dash = getDashboardConfig(d);
             return {
-                device_id: d.device_id,
-                device_name: d.device_name,
-                link: dash ? dash.link : '/device/' + d.device_id
+                device_uid: d.device_uid,
+                name: d.name,
+                link: dash ? dash.link : '/device/' + d.device_uid
             };
         });
     } catch (e) {
@@ -53,17 +53,24 @@ router.delete('/devices/:id/camera/captures/:captureId', checkWebAuth, (req, res
 router.post('/devices/:id/camera/pair', checkWebAuth, (req, res) => CameraController.pairCamera(req, res));
 router.delete('/devices/:id/camera/unpair', checkWebAuth, (req, res) => CameraController.unpairCamera(req, res));
 
-// Dynamic Device Routing
+// Dynamic Incubator Routing
 async function renderDeviceView(req, res, viewName) {
     try {
-        const device_id = req.params.id;
+        const deviceUid = req.params.id;
         const [rows] = await pool.query(`
-            SELECT d.*, du.role
-            FROM device d
-            JOIN device_user du ON d.device_id = du.device_id
-            JOIN user u ON du.user_id = u.user_id
-            WHERE d.device_id = ? AND u.user_name = ?
-        `, [device_id, req.session.username]);
+            SELECT d.*, du.role, t.code AS device_type,
+                   COALESCE(cam.mac_address, cam.device_uid, d.mac_address) AS camera_mac
+            FROM device_users du
+            JOIN devices d ON d.id = du.device_id
+            JOIN device_types t ON t.id = d.device_type_id
+            LEFT JOIN devices cam ON cam.id = (
+                SELECT c.id FROM devices c
+                WHERE c.parent_device_id = d.id
+                ORDER BY c.id DESC LIMIT 1
+            )
+            WHERE d.device_uid = ? AND du.user_id = ? AND t.code = 'esp32-inkubator'
+            LIMIT 1
+        `, [deviceUid, req.session.user_id]);
         if (rows.length === 0) return res.redirect('/dashboard');
 
         const device_data = rows[0];
@@ -74,7 +81,7 @@ async function renderDeviceView(req, res, viewName) {
         const extraData = await loadDeviceViewData(device_data);
 
         res.render(viewConfig.template, {
-            page_title: device_data.device_name + ' - Control',
+            page_title: device_data.name + ' - Control',
             body_class: viewConfig.body_class,
             device_data,
             role: device_data.role,
@@ -83,6 +90,7 @@ async function renderDeviceView(req, res, viewName) {
             ...extraData
         });
     } catch (e) {
+        console.error('[renderDeviceView]', e.message);
         res.redirect('/dashboard');
     }
 }

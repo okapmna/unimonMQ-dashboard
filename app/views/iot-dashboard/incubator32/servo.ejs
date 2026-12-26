@@ -3,9 +3,9 @@
     <script src="/socket.io/socket.io.js"></script>
 
     <div id="data-container"
-        data-device-id="<%= device_data.device_id %>"
+        data-device-id="<%= device_data.device_uid %>"
         data-role="<%= role %>"
-        data-device-name="<%= device_data.device_name %>" style="display:none">
+        data-device-name="<%= device_data.name %>" style="display:none">
     </div>
 
     <style>
@@ -26,9 +26,9 @@
         <header class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-12 gap-4 sm:gap-6 border-b border-warm-border-dark pb-4 sm:pb-8">
             <div>
                 <p class="text-xs sm:text-sm font-semibold tracking-wider text-gray-600 uppercase">
-                    <%= device_data.device_name %>
+                    <%= device_data.name %>
                 </p>
-                <p class="mt-1 mb-1 sm:mb-2 font-mono text-[10px] sm:text-xs font-medium text-gray-500"><%= device_data.device_id %></p>
+                <p class="mt-1 mb-1 sm:mb-2 font-mono text-[10px] sm:text-xs font-medium text-gray-500"><%= device_data.device_uid %></p>
                 <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-black">Servo Control</h1>
                 <p id="status" class="mt-2 text-xs sm:text-sm font-medium text-orange-600">Status: Connecting...</p>
             </div>
