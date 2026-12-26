@@ -10,6 +10,7 @@ const { loadDeviceViewData } = require('../src/device-types/loaders');
 
 // Sidebar: daftar inkubator milik pengguna untuk panel navigasi
 router.use(async (req, res, next) => {
+    res.locals.is_device_page = req.path.startsWith('/device/');
     if (!req.session || !req.session.user_id) return next();
     try {
         const [rows] = await pool.query(`

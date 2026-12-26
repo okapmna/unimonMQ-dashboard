@@ -39,17 +39,18 @@
                     <div class="device-card group relative bg-[#FAFAF8] rounded-md p-4 sm:p-6 md:p-8 border-[1.5px] border-[#1A1A1A] hover:bg-[#F5F7F2] hover:border-accent-green transition-colors duration-150" data-name="<%= displayName.toLowerCase() %>">
 
                         <div class="hidden lg:block absolute top-6 right-6 z-20">
-                            <button type="button" onclick="toggleDeviceMenu(event, 'menu-<%= id_val %>')" class="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-dark-text hover:bg-gray-100 rounded-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent-green/50" aria-label="Device Options">
+                            <div class="ui-dropdown" id="wrap-menu-<%= id_val %>">
+                            <button type="button" onclick="toggleDeviceMenu(event, 'wrap-menu-<%= id_val %>')" class="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-dark-text hover:bg-[#F3EDE5] rounded-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent-green/50" aria-label="Device Options">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
                                     <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
                                 </svg>
                             </button>
-                            <div id="menu-<%= id_val %>" class="device-dropdown opacity-0 pointer-events-none absolute right-0 mt-2 w-44 bg-white rounded border-[1.5px] border-[#1A1A1A] shadow-[0_2px_10px_rgba(0,0,0,0.04)] py-1.5 origin-top-right transition-all duration-200 transform scale-95 z-30">
+                            <div id="menu-<%= id_val %>" class="ui-dropdown-menu ui-dropdown-right w-48 py-1">
                                 <button type="button" 
                                     data-device='<%= JSON.stringify(device) %>'
                                     onclick="event.preventDefault(); openEditModal(JSON.parse(this.getAttribute('data-device'))); closeAllDeviceMenus();" 
-                                    class="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-600 hover:text-dark-text hover:bg-gray-50 flex items-center gap-3 transition-colors">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500" viewBox="0 0 20 20" fill="currentColor">
+                                    class="ui-dropdown-item">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500 shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                         <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
                                     </svg>
                                     Edit Inkubator
@@ -58,24 +59,30 @@
                                 <button type="button"
                                     data-device-uid="<%= id_val %>"
                                     onclick="event.preventDefault(); openShareModal(this.getAttribute('data-device-uid')); closeAllDeviceMenus();"
-                                    class="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-600 hover:text-dark-text hover:bg-gray-50 flex items-center gap-3 transition-colors">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-green" viewBox="0 0 20 20" fill="currentColor">
+                                    class="ui-dropdown-item">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-green shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                         <path d="M15 8a3 3 0 10-2.977-2.633l-6.94 3.47a3 3 0 100 4.326l6.94 3.47a3 3 0 10.895-1.789l-6.94-3.47a3.027 3.027 0 000-.748l6.94-3.47A3 3 0 0015 8z"/>
                                     </svg>
                                     Bagikan Akses
                                 </button>
                                 <% } %>
                                 <div class="border-t border-warm-border-soft my-1"></div>
-                                <form method="POST" onsubmit="return confirm('Hapus inkubator: <%= displayName %>?');">
+                                <form method="POST"
+                                    data-ajax-device-form
+                                    data-confirm="Hapus inkubator &quot;<%= displayName %>&quot;? Tindakan ini tidak bisa dibatalkan."
+                                    data-confirm-title="Hapus Inkubator"
+                                    data-confirm-ok="Ya, Hapus"
+                                    data-confirm-danger="true">
                                     <input type="hidden" name="nama_kolom_target" value="<%= primary_key %>">
                                     <input type="hidden" name="id_hapus_target" value="<%= id_val %>">
-                                    <button type="submit" name="btn_hapus_pintar" class="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-500 hover:text-red-700 hover:bg-red-50 flex items-center gap-3 transition-colors">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <button type="submit" name="btn_hapus_pintar" class="ui-dropdown-item is-danger">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                             <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
                                         </svg>
                                         Hapus Inkubator
                                     </button>
                                 </form>
+                            </div>
                             </div>
                         </div>
 
@@ -148,7 +155,7 @@
                         <h3 class="text-2xl font-bold leading-6 text-gray-900" id="modal-title">Tambah Inkubator</h3>
                         <p class="mt-2 text-sm text-gray-500">Isi form di bawah ini untuk menghubungkan pengendali inkubator baru.</p>
                     </div>
-                    <form method="post" class="space-y-5">
+                    <form method="post" data-ajax-device-form class="space-y-5">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Nama Inkubator</label>
                             <input type="text" name="name" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green sm:text-sm py-3 px-4 bg-gray-50" placeholder="Cth: Inkubator Kandang 1" required>
@@ -190,7 +197,7 @@
                         <h3 class="text-2xl font-bold leading-6 text-gray-900">Edit Inkubator</h3>
                         <p class="mt-2 text-sm text-gray-500">Perbarui konfigurasi inkubator Anda.</p>
                     </div>
-                    <form method="post" class="space-y-5">
+                    <form method="post" data-ajax-device-form class="space-y-5">
                         <input type="hidden" name="edit_device_uid" id="edit_device_uid">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Nama Inkubator</label>
@@ -227,7 +234,7 @@
     <div id="shareModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="share-modal-title" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" onclick="closeShareModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
-            <div class="relative transform overflow-hidden rounded-md bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg border-2 border-[#1A1A1A]">
+            <div class="relative transform overflow-visible rounded-md bg-white text-left shadow-[6px_6px_0_#1A1A1A] transition-all sm:my-8 sm:w-full sm:max-w-lg border-2 border-[#1A1A1A]">
                 <div class="bg-white px-8 py-8">
                     <div class="mb-6">
                         <h3 class="text-2xl font-bold leading-6 text-gray-900" id="share-modal-title">Share Device</h3>
@@ -240,10 +247,26 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Role Akses</label>
-                            <select id="share_role" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green sm:text-sm py-3 px-4 bg-gray-50">
-                                <option value="viewer">Viewer — Hanya bisa melihat data</option>
-                                <option value="operator">Operator — Bisa melihat dan mengontrol</option>
-                            </select>
+                            <input type="hidden" id="share_role" value="viewer">
+                            <div class="ui-dropdown" id="share-role-dropdown">
+                                <button type="button" onclick="toggleUiDropdown('share-role-dropdown', event)"
+                                    class="w-full flex items-center justify-between gap-2 rounded border-[1.5px] border-[#1A1A1A] bg-gray-50 hover:bg-[#F3EDE5] focus:outline-none focus:border-accent-green sm:text-sm font-semibold text-gray-800 py-3 px-4 transition-colors">
+                                    <span data-dropdown-label class="truncate">Viewer — Hanya bisa melihat data</span>
+                                    <svg class="ui-dropdown-arrow w-4 h-4 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div class="ui-dropdown-menu">
+                                    <button type="button" class="ui-dropdown-item is-active" data-value="viewer" data-label="Viewer — Hanya bisa melihat data"
+                                        onclick="setUiSelectValue('share-role-dropdown', 'share_role', 'viewer'); closeAllUiDropdowns();">
+                                        Viewer — Hanya bisa melihat data
+                                    </button>
+                                    <button type="button" class="ui-dropdown-item" data-value="operator" data-label="Operator — Bisa melihat dan mengontrol"
+                                        onclick="setUiSelectValue('share-role-dropdown', 'share_role', 'operator'); closeAllUiDropdowns();">
+                                        Operator — Bisa melihat dan mengontrol
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div class="pt-4 flex flex-col gap-3">
                             <button type="button" onclick="submitShare()" id="share_submit_btn" class="w-full justify-center rounded bg-accent-green px-3 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#2e5910] transition-all">Bagikan Device</button>
@@ -269,12 +292,17 @@
         function openShareModal(deviceId) {
             shareDeviceId = deviceId;
             document.getElementById('share_username').value = '';
-            document.getElementById('share_role').value = 'viewer';
+            if (window.setUiSelectValue) {
+                window.setUiSelectValue('share-role-dropdown', 'share_role', 'viewer');
+            } else {
+                document.getElementById('share_role').value = 'viewer';
+            }
             document.getElementById('shareModal').classList.remove('hidden');
             loadSharedUsers(deviceId);
         }
 
         function closeShareModal() {
+            if (window.closeAllUiDropdowns) window.closeAllUiDropdowns();
             document.getElementById('shareModal').classList.add('hidden');
             shareDeviceId = null;
         }
@@ -315,7 +343,7 @@
             const btn = document.getElementById('share_submit_btn');
 
             if (!username) {
-                alert('Masukkan username!');
+                window.showToast('Masukkan username tujuan terlebih dahulu', 'warning');
                 return;
             }
 
@@ -334,14 +362,20 @@
                     location.reload();
                 }
             } catch (e) {
-                alert('Gagal share device');
+                window.showToast('Gagal membagikan inkubator', 'error');
                 btn.disabled = false;
                 btn.textContent = 'Bagikan Device';
             }
         }
 
         async function unshareUser(deviceId, userId) {
-            if (!confirm('Cabut akses user ini?')) return;
+            const ok = await window.showConfirm({
+                title: 'Cabut Akses User',
+                message: 'Yakin ingin mencabut akses user ini dari inkubator?',
+                confirmText: 'Ya, Cabut',
+                danger: true
+            });
+            if (!ok) return;
             try {
                 const res = await fetch('/devices/' + deviceId + '/share/' + userId, {
                     method: 'DELETE'
@@ -352,7 +386,7 @@
                     loadSharedUsers(deviceId);
                 }
             } catch (e) {
-                alert('Gagal mencabut akses');
+                window.showToast('Gagal mencabut akses user', 'error');
             }
         }
 
@@ -392,37 +426,13 @@
             }, opts);
         })();
 
-        function toggleDeviceMenu(event, menuId) {
-            event.preventDefault();
-            event.stopPropagation();
-
-            const menu = document.getElementById(menuId);
-            const isClosed = menu.classList.contains('opacity-0');
-
-            closeAllDeviceMenus();
-
-            if (isClosed) {
-                menu.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
-                menu.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
-            }
+        function toggleDeviceMenu(event, wrapId) {
+            if (window.toggleUiDropdown) window.toggleUiDropdown(wrapId, event);
         }
 
         function closeAllDeviceMenus() {
-            const menus = document.querySelectorAll('.device-dropdown');
-            menus.forEach(menu => {
-                menu.classList.remove('opacity-100', 'scale-100', 'pointer-events-auto');
-                menu.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
-            });
+            if (window.closeAllUiDropdowns) window.closeAllUiDropdowns();
         }
-
-        (function bindDashboardClick() {
-            const opts = window.__pjaxAbort ? { signal: window.__pjaxAbort.signal } : undefined;
-            document.addEventListener('click', function(event) {
-                if (!event.target.closest('.device-dropdown') && !event.target.closest('button[onclick^="toggleDeviceMenu"]')) {
-                    closeAllDeviceMenus();
-                }
-            }, opts);
-        })();
 
         // Filter inkubator
         var filterSearch = document.getElementById('filterSearch');

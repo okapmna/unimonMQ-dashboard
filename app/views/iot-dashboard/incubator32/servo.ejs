@@ -22,7 +22,7 @@
     <%- include('../../partials/sidebar') %>
 
     <div class="lg:pl-64">
-    <div class="max-w-2xl mx-auto w-full px-4 sm:px-6 pt-6 sm:pt-8 lg:pt-10 pb-28 lg:pb-12">
+    <div class="max-w-2xl mx-auto w-full px-3 sm:px-6 md:px-10 pt-6 sm:pt-8 lg:pt-10 pb-28 lg:pb-12">
         <header class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-12 gap-4 sm:gap-6 border-b border-warm-border-dark pb-4 sm:pb-8">
             <div>
                 <p class="text-xs sm:text-sm font-semibold tracking-wider text-gray-600 uppercase">
@@ -233,19 +233,8 @@
             s.className = 'mt-2 text-xs sm:text-sm font-medium ' + colorClass;
         }
 
-        function showToast(msg) {
-            const existing = document.querySelector('.toast-servo');
-            if (existing) existing.remove();
-            const toast = document.createElement('div');
-            toast.className = 'toast-servo fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded text-sm font-medium shadow-lg z-50 animate-bounce';
-            toast.style.animation = 'fadeInUp 0.3s ease';
-            toast.innerText = msg;
-            document.body.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 2000);
+        function showToast(msg, type) {
+            if (window.showToast) window.showToast(msg, type);
         }
 
         initUi();
@@ -255,15 +244,5 @@
             if (currentMode !== null) updateModeUI(currentMode);
             if (currentInterval !== null) updateIntervalUI(currentInterval);
         })();
-
-        // Inject toast animation keyframes
-        const style = document.createElement('style');
-        style.textContent = `
-            @keyframes fadeInUp {
-                from { opacity: 0; transform: translate(-50%, 10px); }
-                to { opacity: 1; transform: translate(-50%, 0); }
-            }
-        `;
-        document.head.appendChild(style);
     </script>
     <%- include('../../partials/footer') %>

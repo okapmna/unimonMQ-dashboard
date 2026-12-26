@@ -90,7 +90,13 @@
                                 </svg>
                                 <span class="sr-only sm:not-sr-only">Share</span>
                             </button>
-                            <form method="POST" action="/devices" onsubmit="return confirm('Hapus inkubator: <%= displayName %>?');" class="shrink-0">
+                            <form method="POST" action="/devices"
+                                data-ajax-device-form
+                                data-confirm="Hapus inkubator &quot;<%= displayName %>&quot;? Tindakan ini tidak bisa dibatalkan."
+                                data-confirm-title="Hapus Inkubator"
+                                data-confirm-ok="Ya, Hapus"
+                                data-confirm-danger="true"
+                                class="shrink-0">
                                 <input type="hidden" name="redirect_to" value="/devices">
                                 <input type="hidden" name="nama_kolom_target" value="device_uid">
                                 <input type="hidden" name="id_hapus_target" value="<%= id_val %>">
@@ -136,7 +142,7 @@
                         <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="modal-title">Tambah Inkubator</h3>
                         <p class="mt-1.5 text-sm text-gray-500">Isi form di bawah ini untuk menghubungkan pengendali inkubator baru.</p>
                     </div>
-                    <form method="post" action="/devices" class="space-y-4">
+                    <form method="post" action="/devices" data-ajax-device-form class="space-y-4">
                         <input type="hidden" name="redirect_to" value="/devices">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Inkubator</label>
@@ -180,7 +186,7 @@
                         <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="edit-modal-title">Edit Inkubator</h3>
                         <p class="mt-1.5 text-sm text-gray-500">Perbarui konfigurasi inkubator Anda.</p>
                     </div>
-                    <form method="post" action="/devices" class="space-y-4">
+                    <form method="post" action="/devices" data-ajax-device-form class="space-y-4">
                         <input type="hidden" name="redirect_to" value="/devices">
                         <input type="hidden" name="edit_device_uid" id="edit_device_uid">
                         <div>
@@ -219,7 +225,7 @@
     <div id="shareModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="share-modal-title" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" onclick="closeShareModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
-            <div class="relative transform overflow-hidden rounded-md bg-white text-left shadow-[6px_6px_0_#1A1A1A] transition-all w-full sm:my-8 sm:max-w-lg border-2 border-[#1A1A1A]">
+            <div class="relative transform overflow-visible rounded-md bg-white text-left shadow-[6px_6px_0_#1A1A1A] transition-all w-full sm:my-8 sm:max-w-lg border-2 border-[#1A1A1A]">
                 <div class="bg-white px-6 py-6 sm:px-8 sm:py-8">
                     <div class="mb-5">
                         <h3 class="text-xl sm:text-2xl font-bold leading-6 text-gray-900" id="share-modal-title">Share Device</h3>
@@ -232,10 +238,26 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Role Akses</label>
-                            <select id="share_role" class="block w-full rounded border-[1.5px] border-[#1A1A1A] shadow-sm focus:border-accent-green focus:ring-accent-green text-sm py-2.5 px-3.5 bg-gray-50">
-                                <option value="viewer">Viewer — Hanya bisa melihat data</option>
-                                <option value="operator">Operator — Bisa melihat dan mengontrol</option>
-                            </select>
+                            <input type="hidden" id="share_role" value="viewer">
+                            <div class="ui-dropdown" id="share-role-dropdown">
+                                <button type="button" onclick="toggleUiDropdown('share-role-dropdown', event)"
+                                    class="w-full flex items-center justify-between gap-2 rounded border-[1.5px] border-[#1A1A1A] bg-gray-50 hover:bg-[#F3EDE5] focus:outline-none focus:border-accent-green text-sm font-semibold text-gray-800 py-2.5 px-3.5 transition-colors">
+                                    <span data-dropdown-label class="truncate">Viewer — Hanya bisa melihat data</span>
+                                    <svg class="ui-dropdown-arrow w-4 h-4 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div class="ui-dropdown-menu">
+                                    <button type="button" class="ui-dropdown-item is-active" data-value="viewer" data-label="Viewer — Hanya bisa melihat data"
+                                        onclick="setUiSelectValue('share-role-dropdown', 'share_role', 'viewer'); closeAllUiDropdowns();">
+                                        Viewer — Hanya bisa melihat data
+                                    </button>
+                                    <button type="button" class="ui-dropdown-item" data-value="operator" data-label="Operator — Bisa melihat dan mengontrol"
+                                        onclick="setUiSelectValue('share-role-dropdown', 'share_role', 'operator'); closeAllUiDropdowns();">
+                                        Operator — Bisa melihat dan mengontrol
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div class="pt-2 flex flex-col gap-2.5">
                             <button type="button" onclick="submitShare()" id="share_submit_btn" class="w-full justify-center rounded bg-accent-green px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#2e5910] transition-all">Bagikan Device</button>
@@ -280,11 +302,16 @@
         function openShareModal(deviceId) {
             shareDeviceId = deviceId;
             document.getElementById('share_username').value = '';
-            document.getElementById('share_role').value = 'viewer';
+            if (window.setUiSelectValue) {
+                window.setUiSelectValue('share-role-dropdown', 'share_role', 'viewer');
+            } else {
+                document.getElementById('share_role').value = 'viewer';
+            }
             document.getElementById('shareModal').classList.remove('hidden');
             loadSharedUsers(deviceId);
         }
         function closeShareModal() {
+            if (window.closeAllUiDropdowns) window.closeAllUiDropdowns();
             document.getElementById('shareModal').classList.add('hidden');
             shareDeviceId = null;
         }
@@ -326,7 +353,7 @@
             const role = document.getElementById('share_role').value;
             const btn = document.getElementById('share_submit_btn');
             if (!username) {
-                alert('Masukkan username!');
+                window.showToast('Masukkan username tujuan terlebih dahulu', 'warning');
                 return;
             }
             btn.disabled = true;
@@ -343,14 +370,20 @@
                     location.reload();
                 }
             } catch (e) {
-                alert('Gagal share device');
+                window.showToast('Gagal membagikan inkubator', 'error');
                 btn.disabled = false;
                 btn.textContent = 'Bagikan Device';
             }
         }
 
         async function unshareUser(deviceId, userId) {
-            if (!confirm('Cabut akses user ini?')) return;
+            const ok = await window.showConfirm({
+                title: 'Cabut Akses User',
+                message: 'Yakin ingin mencabut akses user ini dari inkubator?',
+                confirmText: 'Ya, Cabut',
+                danger: true
+            });
+            if (!ok) return;
             try {
                 const res = await fetch('/devices/' + encodeURIComponent(deviceId) + '/share/' + userId + '?return_to=devices', {
                     method: 'DELETE'
@@ -361,7 +394,7 @@
                     loadSharedUsers(deviceId);
                 }
             } catch (e) {
-                alert('Gagal mencabut akses');
+                window.showToast('Gagal mencabut akses user', 'error');
             }
         }
 

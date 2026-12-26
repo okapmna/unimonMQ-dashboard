@@ -1,36 +1,411 @@
     <%- typeof extra_scripts !== 'undefined' ? extra_scripts : '' %>
-    <% if (typeof toast !== 'undefined' && toast) { %>
-        <% 
-        const toastType = toast.type === 'success' ? 'bg-accent-green' : 'bg-red-500';
-        const toastIcon = toast.type === 'success' 
-            ? '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
-            : '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
-        %>
-        <div id="toast-message" class="fixed top-5 left-1/2 z-50 transform -translate-x-1/2 -translate-y-24 opacity-0 transition-all duration-300 flex items-center p-4 mb-4 text-white rounded shadow-lg min-w-[300px] <%= toastType %>" role="alert">
-            <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-sm bg-white/20">
-                <%- toastIcon %>
+
+    <!-- Unified Toast Container -->
+    <div id="ui-toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Unified Confirm Dialog (replaces native confirm()) -->
+    <div id="ui-confirm-modal" class="fixed inset-0 z-[130] bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4 opacity-0 pointer-events-none" role="dialog" aria-modal="true" aria-labelledby="ui-confirm-title">
+        <div id="ui-confirm-card" class="w-full max-w-sm bg-[#FFFDF8] rounded-md border-2 border-[#1A1A1A] shadow-[6px_6px_0_#1A1A1A] p-5 sm:p-6 opacity-0 translate-y-2 scale-95">
+            <div class="flex items-start gap-3.5">
+                <div id="ui-confirm-icon" class="w-10 h-10 shrink-0 rounded border-[1.5px] border-[#1A1A1A] flex items-center justify-center bg-red-50 text-red-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="ui-confirm-title" class="text-base font-bold text-[#1A1A1A] leading-snug">Konfirmasi</h3>
+                    <p id="ui-confirm-message" class="mt-1 text-sm text-gray-600 leading-relaxed"></p>
+                </div>
             </div>
-            <div class="ml-3 text-sm font-semibold tracking-wide mr-4 w-full text-center"><%= toast.message %></div>
-            <button type="button" class="ml-auto -mx-1.5 -my-1.5 bg-white/10 text-white rounded-sm focus:ring-2 focus:ring-white p-1.5 hover:bg-white/20 inline-flex items-center justify-center h-8 w-8 transition-colors" onclick="const t = document.getElementById('toast-message'); t.classList.remove('translate-y-0', 'opacity-100'); t.classList.add('-translate-y-24', 'opacity-0'); setTimeout(() => t.remove(), 300)" aria-label="Close">
-                <span class="sr-only">Close</span>
-                <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
-                </svg>
-            </button>
+            <div class="mt-5 flex items-center justify-end gap-2.5">
+                <button type="button" id="ui-confirm-cancel" class="px-4 py-2 rounded border-[1.5px] border-[#1A1A1A] bg-white hover:bg-[#F3EDE5] text-xs sm:text-sm font-bold text-gray-700 transition-colors">
+                    Batal
+                </button>
+                <button type="button" id="ui-confirm-ok" class="px-4 py-2 rounded border-[1.5px] border-[#1A1A1A] bg-red-600 hover:bg-red-700 text-xs sm:text-sm font-bold text-white shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all">
+                    Ya, Lanjutkan
+                </button>
+            </div>
         </div>
+    </div>
+
+    <script>
+        (function initUnifiedUI() {
+            const TOAST_ICONS = {
+                success: {
+                    wrap: 'bg-[#EEF5E7] text-accent-green border-accent-green',
+                    bar: 'bg-accent-green',
+                    svg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+                },
+                error: {
+                    wrap: 'bg-red-50 text-red-600 border-red-500',
+                    bar: 'bg-red-500',
+                    svg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>'
+                },
+                warning: {
+                    wrap: 'bg-amber-50 text-accent-brown border-[#C69C6D]',
+                    bar: 'bg-[#C69C6D]',
+                    svg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>'
+                },
+                info: {
+                    wrap: 'bg-[#FFF8EC] text-accent-brown border-[#C69C6D]',
+                    bar: 'bg-[#C69C6D]',
+                    svg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+                }
+            };
+
+            function inferToastType(msg) {
+                const lower = String(msg || '').toLowerCase();
+                if (/gagal|error|tidak dapat|harus|belum siap|tidak diketahui/.test(lower)) return 'error';
+                if (/offline|masukkan|belum|peringatan/.test(lower)) return 'warning';
+                if (/berhasil|selesai|disimpan|dilepas|dihapus|diterima/.test(lower)) return 'success';
+                return 'info';
+            }
+
+            window.showToast = function (message, type, duration) {
+                const container = document.getElementById('ui-toast-container');
+                if (!container) return;
+
+                const resolvedType = (type && TOAST_ICONS[type]) ? type : inferToastType(message);
+                const meta = TOAST_ICONS[resolvedType];
+                const ms = duration || (resolvedType === 'error' ? 4200 : 3200);
+
+                // Batasi maksimal 2 toast bertumpuk agar tetap rapi di mobile
+                while (container.children.length >= 2) {
+                    container.firstElementChild.remove();
+                }
+
+                const el = document.createElement('div');
+                el.className = 'ui-toast';
+                el.setAttribute('role', resolvedType === 'error' ? 'alert' : 'status');
+                el.style.setProperty('--toast-duration', ms + 'ms');
+
+                const iconWrap = document.createElement('div');
+                iconWrap.className = 'w-8 h-8 shrink-0 rounded border-[1.5px] flex items-center justify-center ' + meta.wrap;
+                iconWrap.innerHTML = meta.svg;
+
+                const textEl = document.createElement('div');
+                textEl.className = 'flex-1 min-w-0 text-[13px] sm:text-sm font-semibold leading-snug text-[#1A1A1A] break-words';
+                textEl.textContent = String(message || '');
+
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'shrink-0 w-7 h-7 rounded flex items-center justify-center text-gray-400 hover:text-[#1A1A1A] hover:bg-[#F3EDE5] transition-colors';
+                closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+                closeBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+
+                const bar = document.createElement('div');
+                bar.className = 'ui-toast-bar ' + meta.bar;
+
+                el.appendChild(iconWrap);
+                el.appendChild(textEl);
+                el.appendChild(closeBtn);
+                el.appendChild(bar);
+                container.appendChild(el);
+
+                let dismissed = false;
+                let timer = null;
+                function dismiss() {
+                    if (dismissed) return;
+                    dismissed = true;
+                    clearTimeout(timer);
+                    el.classList.remove('is-visible');
+                    el.classList.add('is-leaving');
+                    setTimeout(() => el.remove(), 260);
+                }
+
+                closeBtn.addEventListener('click', dismiss);
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => el.classList.add('is-visible'));
+                });
+                timer = setTimeout(dismiss, ms);
+                return dismiss;
+            };
+
+            // Unified Confirm Dialog
+            let confirmResolve = null;
+            const modal = document.getElementById('ui-confirm-modal');
+            const titleEl = document.getElementById('ui-confirm-title');
+            const msgEl = document.getElementById('ui-confirm-message');
+            const iconEl = document.getElementById('ui-confirm-icon');
+            const okBtn = document.getElementById('ui-confirm-ok');
+            const cancelBtn = document.getElementById('ui-confirm-cancel');
+
+            function closeConfirm(result) {
+                if (!modal) return;
+                modal.classList.remove('is-open');
+                const resolver = confirmResolve;
+                confirmResolve = null;
+                if (resolver) resolver(Boolean(result));
+            }
+
+            window.showConfirm = function (opts) {
+                if (!modal) return Promise.resolve(false);
+                const cfg = typeof opts === 'string' ? { message: opts } : (opts || {});
+                const isDanger = cfg.danger !== false;
+
+                titleEl.textContent = cfg.title || (isDanger ? 'Konfirmasi Tindakan' : 'Konfirmasi');
+                msgEl.textContent = cfg.message || '';
+                okBtn.textContent = cfg.confirmText || (isDanger ? 'Ya, Hapus' : 'Ya, Lanjutkan');
+                cancelBtn.textContent = cfg.cancelText || 'Batal';
+
+                if (isDanger) {
+                    iconEl.className = 'w-10 h-10 shrink-0 rounded border-[1.5px] border-[#1A1A1A] flex items-center justify-center bg-red-50 text-red-600';
+                    okBtn.className = 'px-4 py-2 rounded border-[1.5px] border-[#1A1A1A] bg-red-600 hover:bg-red-700 text-xs sm:text-sm font-bold text-white shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all';
+                } else {
+                    iconEl.className = 'w-10 h-10 shrink-0 rounded border-[1.5px] border-[#1A1A1A] flex items-center justify-center bg-amber-50 text-accent-brown';
+                    okBtn.className = 'px-4 py-2 rounded border-[1.5px] border-[#1A1A1A] bg-[#C69C6D] hover:bg-[#b8885a] text-xs sm:text-sm font-bold text-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all';
+                }
+
+                // If another confirm was pending, resolve it false
+                if (confirmResolve) {
+                    confirmResolve(false);
+                    confirmResolve = null;
+                }
+
+                return new Promise((resolve) => {
+                    confirmResolve = resolve;
+                    requestAnimationFrame(() => modal.classList.add('is-open'));
+                });
+            };
+
+            if (okBtn) okBtn.addEventListener('click', () => closeConfirm(true));
+            if (cancelBtn) cancelBtn.addEventListener('click', () => closeConfirm(false));
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeConfirm(false);
+                });
+            }
+
+            // Helper untuk swap isi #pjax-container tanpa reload halaman
+            window.applyPjaxHtml = function (html, opts) {
+                const container = document.getElementById('pjax-container');
+                if (!container || !html) return false;
+                const options = opts || {};
+                const prevScrollY = window.scrollY;
+                const prevSearchEl = document.getElementById('filterSearch');
+                const prevSearch = options.preserveSearch !== false && prevSearchEl ? prevSearchEl.value : '';
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const nextContainer = doc.getElementById('pjax-container');
+                if (!nextContainer) return false;
+
+                container.innerHTML = nextContainer.innerHTML;
+                if (window.__pjaxAbort) window.__pjaxAbort.abort();
+                window.__pjaxAbort = new AbortController();
+
+                container.querySelectorAll('script[data-pjax-script]').forEach((oldScript) => {
+                    const s = document.createElement('script');
+                    s.setAttribute('data-pjax-script', '');
+                    s.textContent = oldScript.textContent;
+                    oldScript.replaceWith(s);
+                });
+
+                if (prevSearch) {
+                    const newSearchEl = document.getElementById('filterSearch');
+                    if (newSearchEl) {
+                        newSearchEl.value = prevSearch;
+                        if (typeof window.filterDevices === 'function') window.filterDevices();
+                    }
+                }
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
+                if (typeof window.closeAllUiDropdowns === 'function') window.closeAllUiDropdowns();
+                if (options.preserveScroll) {
+                    window.scrollTo({ top: prevScrollY, behavior: 'instant' });
+                }
+                return true;
+            };
+
+            async function submitDeviceFormAjax(form, submitter) {
+                const formData = new FormData(form);
+                if (submitter && submitter.name) {
+                    formData.set(submitter.name, submitter.value || '1');
+                }
+                const params = new URLSearchParams();
+                for (const [k, v] of formData.entries()) {
+                    params.append(k, String(v));
+                }
+
+                const actionUrl = form.getAttribute('action') || window.location.pathname;
+                const origText = submitter ? submitter.textContent : '';
+                const isDelete = Boolean(submitter && submitter.name === 'btn_hapus_pintar');
+                const cardEl = isDelete ? form.closest('.device-card, .manage-device-card') : null;
+
+                if (submitter) {
+                    submitter.disabled = true;
+                    if (!isDelete) {
+                        submitter.textContent = submitter.name === 'edit_device' ? 'Memperbarui...' : 'Menyimpan...';
+                    }
+                }
+                if (cardEl) {
+                    cardEl.style.transition = 'opacity 180ms ease, transform 180ms ease';
+                    cardEl.style.opacity = '0.45';
+                    cardEl.style.transform = 'scale(0.97)';
+                }
+
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
+                try {
+                    const res = await fetch(actionUrl, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: {
+                            'X-Requested-With': 'fetch-json',
+                            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+                        },
+                        body: params
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) {
+                        if (cardEl) {
+                            cardEl.style.opacity = '';
+                            cardEl.style.transform = '';
+                        }
+                        if (submitter) {
+                            submitter.disabled = false;
+                            if (!isDelete) submitter.textContent = origText;
+                        }
+                        const errMsg = (data && data.toast && data.toast.message) ? data.toast.message : 'Gagal memproses permintaan.';
+                        window.showToast(errMsg, 'error');
+                        return;
+                    }
+
+                    // Hapus cache dinamis Service Worker agar /dashboard dan /devices selalu sinkron
+                    if (window.caches) {
+                        caches.delete('unimon-dynamic-v1').catch(() => {});
+                        caches.delete('unimon-dynamic-v2').catch(() => {});
+                    }
+                    if (window.__clearPjaxCache) window.__clearPjaxCache();
+
+                    // Berhasil: perbarui DOM langsung tanpa reload
+                    if (data.html) {
+                        window.applyPjaxHtml(data.html, { preserveScroll: true, preserveSearch: true });
+                    }
+
+                    if (data.toast && data.toast.message) {
+                        window.showToast(data.toast.message, data.toast.type || 'success');
+                    }
+                } catch (err) {
+                    if (cardEl) {
+                        cardEl.style.opacity = '';
+                        cardEl.style.transform = '';
+                    }
+                    if (submitter) {
+                        submitter.disabled = false;
+                        if (!isDelete) submitter.textContent = origText;
+                    }
+                    window.showToast('Koneksi gagal: ' + err.message, 'error');
+                }
+            }
+
+            // Delegated handler for <form data-confirm="..."> & <form data-ajax-device-form>
+            document.addEventListener('submit', async (e) => {
+                const form = e.target;
+                if (!(form instanceof HTMLFormElement)) return;
+                const isAjaxDevice = form.hasAttribute('data-ajax-device-form');
+                const confirmMsg = form.getAttribute('data-confirm');
+                if (!confirmMsg && !isAjaxDevice) return;
+
+                const submitter = e.submitter || null;
+
+                if (confirmMsg && form.dataset.confirmAccepted !== 'true') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof closeAllUiDropdowns === 'function') closeAllUiDropdowns();
+
+                    const ok = await window.showConfirm({
+                        title: form.getAttribute('data-confirm-title') || 'Konfirmasi',
+                        message: confirmMsg,
+                        confirmText: form.getAttribute('data-confirm-ok') || 'Ya, Hapus',
+                        danger: form.getAttribute('data-confirm-danger') !== 'false'
+                    });
+                    if (!ok) return;
+
+                    if (isAjaxDevice) {
+                        submitDeviceFormAjax(form, submitter);
+                        return;
+                    }
+
+                    form.dataset.confirmAccepted = 'true';
+                    if (submitter && submitter.name) {
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = submitter.name;
+                        hidden.value = submitter.value || '1';
+                        form.appendChild(hidden);
+                    }
+                    if (window.__clearPjaxCache) window.__clearPjaxCache();
+                    form.submit();
+                    return;
+                }
+
+                if (isAjaxDevice) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    submitDeviceFormAjax(form, submitter);
+                }
+            }, true);
+
+            // Unified Dropdown Controller
+            window.closeAllUiDropdowns = function (exceptEl) {
+                document.querySelectorAll('.ui-dropdown.is-open').forEach((wrap) => {
+                    if (exceptEl && wrap === exceptEl) return;
+                    wrap.classList.remove('is-open');
+                    const menu = wrap.querySelector('.ui-dropdown-menu');
+                    if (menu) menu.classList.remove('is-open');
+                });
+            };
+
+            window.toggleUiDropdown = function (idOrEl, event) {
+                if (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                const wrap = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+                if (!wrap) return;
+                const menu = wrap.querySelector('.ui-dropdown-menu');
+                if (!menu) return;
+                const willOpen = !wrap.classList.contains('is-open');
+                window.closeAllUiDropdowns(wrap);
+                wrap.classList.toggle('is-open', willOpen);
+                menu.classList.toggle('is-open', willOpen);
+            };
+
+            window.setUiSelectValue = function (wrapId, hiddenInputId, value) {
+                const wrap = document.getElementById(wrapId);
+                const hidden = document.getElementById(hiddenInputId);
+                if (hidden) hidden.value = value;
+                if (!wrap) return;
+                const labelEl = wrap.querySelector('[data-dropdown-label]');
+                wrap.querySelectorAll('.ui-dropdown-item[data-value]').forEach((btn) => {
+                    const match = btn.getAttribute('data-value') === String(value);
+                    btn.classList.toggle('is-active', match);
+                    if (match && labelEl) {
+                        labelEl.textContent = btn.getAttribute('data-label') || btn.textContent.trim();
+                    }
+                });
+            };
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.ui-dropdown')) {
+                    window.closeAllUiDropdowns();
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    window.closeAllUiDropdowns();
+                    if (confirmResolve) closeConfirm(false);
+                }
+            });
+        })();
+    </script>
+
+    <% if (typeof toast !== 'undefined' && toast) { %>
         <script>
             document.addEventListener('DOMContentLoaded', () => {
-                const toast = document.getElementById('toast-message');
-                if(toast) {
-                    setTimeout(() => {
-                        toast.classList.remove('-translate-y-24', 'opacity-0');
-                        toast.classList.add('translate-y-0', 'opacity-100');
-                    }, 100);
-                    setTimeout(() => {
-                        toast.classList.remove('translate-y-0', 'opacity-100');
-                        toast.classList.add('-translate-y-24', 'opacity-0');
-                        setTimeout(() => toast.remove(), 300);
-                    }, 4000);
+                if (window.showToast) {
+                    window.showToast(<%- JSON.stringify(toast.message) %>, <%- JSON.stringify(toast.type === 'success' ? 'success' : 'error') %>, 4000);
                 }
             });
         </script>

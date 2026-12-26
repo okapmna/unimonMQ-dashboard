@@ -40,6 +40,18 @@ app.use(session({
 // Trace Middleware (Optional)
 app.use((req, res, next) => {
     console.log(`${req.method} ${req.url}`);
+    if (
+        req.get('X-Requested-With') === 'pjax' ||
+        req.get('X-Requested-With') === 'fetch-json' ||
+        req.path === '/dashboard' ||
+        req.path === '/devices' ||
+        req.path === '/profile' ||
+        req.path.startsWith('/device/')
+    ) {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+    }
     if (req.get('X-Requested-With') === 'pjax') {
         res.locals.toast = null;
     } else {

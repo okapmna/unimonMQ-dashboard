@@ -55,13 +55,189 @@ body {
     opacity: 1;
 }
 
+/* Unified Smooth Dropdown System */
+.ui-dropdown {
+    position: relative;
+}
+
+.ui-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 100%;
+    background: #ffffff;
+    border-radius: 4px;
+    border: 1.5px solid #1A1A1A;
+    box-shadow: 0 12px 28px rgba(26, 26, 26, 0.14);
+    overflow: hidden;
+    z-index: 60;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top left;
+    pointer-events: none;
+    transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-dropdown-menu.ui-dropdown-right {
+    left: auto;
+    right: 0;
+    transform-origin: top right;
+}
+
+@media (min-width: 640px) {
+    .ui-dropdown-menu.ui-dropdown-sm-right {
+        left: auto;
+        right: 0;
+        transform-origin: top right;
+    }
+}
+
+.ui-dropdown-menu.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.ui-dropdown-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-dropdown.is-open .ui-dropdown-arrow {
+    transform: rotate(180deg);
+}
+
+.ui-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    text-align: left;
+    padding: 0.625rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #374151;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ui-dropdown-item:hover {
+    background-color: #F3EDE5;
+    color: #1A1A1A;
+}
+
+.ui-dropdown-item.is-active {
+    background-color: #C69C6D;
+    color: #1A1A1A;
+    font-weight: 700;
+}
+
+.ui-dropdown-item.is-danger {
+    color: #DC2626;
+}
+
+.ui-dropdown-item.is-danger:hover {
+    background-color: #FEF2F2;
+    color: #B91C1C;
+}
+
+/* Unified Toast Notifications */
+#ui-toast-container {
+    position: fixed;
+    top: max(1rem, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: calc(100% - 1.5rem);
+    max-width: 26rem;
+    pointer-events: none;
+}
+
+.ui-toast {
+    pointer-events: auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 6px;
+    border: 1.5px solid #1A1A1A;
+    background: #FFFDF8;
+    color: #1A1A1A;
+    box-shadow: 4px 4px 0 #1A1A1A;
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+    position: relative;
+}
+
+.ui-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.ui-toast.is-leaving {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+}
+
+.ui-toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    transform-origin: left center;
+    animation: uiToastProgress var(--toast-duration, 3200ms) linear forwards;
+}
+
+@keyframes uiToastProgress {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+/* Unified Confirm Modal */
+#ui-confirm-modal {
+    transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ui-confirm-modal #ui-confirm-card {
+    transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ui-confirm-modal.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#ui-confirm-modal.is-open #ui-confirm-card {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root),
     ::view-transition-new(root),
     .pjax-enter {
         animation: none !important;
     }
-    #nav-progress {
+    #nav-progress,
+    .ui-dropdown-menu,
+    .ui-dropdown-arrow,
+    .ui-toast,
+    #ui-confirm-modal,
+    #ui-confirm-modal #ui-confirm-card {
         transition: none !important;
+        animation: none !important;
     }
 }
