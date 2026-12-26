@@ -40,8 +40,12 @@ app.use(session({
 // Trace Middleware (Optional)
 app.use((req, res, next) => {
     console.log(`${req.method} ${req.url}`);
-    res.locals.toast = req.session.toast || null;
-    delete req.session.toast;
+    if (req.get('X-Requested-With') === 'pjax') {
+        res.locals.toast = null;
+    } else {
+        res.locals.toast = req.session.toast || null;
+        delete req.session.toast;
+    }
     res.locals.error = null;
     res.locals.page_title = 'Unimon Dashboard';
     res.locals.body_class = 'font-sans min-h-screen p-6';

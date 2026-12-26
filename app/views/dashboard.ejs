@@ -1,14 +1,14 @@
 <%- include('partials/header') %>
 <%- include('partials/sidebar') %>
 
-    <div class="lg:pl-64">
+    <div id="pjax-container" class="lg:pl-64">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 mt-6 lg:mt-8 pb-28 lg:pb-12">
         <div class="flex items-end justify-between mb-6 md:mb-8">
             <div>
                 <span class="text-[10px] md:text-xs font-bold tracking-wider text-muted-text uppercase">Overview</span>
                 <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold mt-1">My Devices</h2>
             </div>
-            <button onclick="openModal()" class="bg-accent-green hover:bg-[#2e5910] text-white px-3 py-2 sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-base font-semibold shadow-lg shadow-green-900/10 transition transform hover:-translate-y-0.5 flex items-center gap-1.5 sm:gap-2">
+            <button onclick="openModal()" class="hidden lg:flex bg-accent-green hover:bg-[#2e5910] text-white px-5 py-2.5 rounded-lg text-base font-semibold shadow-lg shadow-green-900/10 transition transform hover:-translate-y-0.5 items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
                 </svg>
@@ -76,7 +76,7 @@
 
                     <div class="device-card group relative bg-card-white rounded-xl p-4 sm:p-6 md:p-8 shadow-xl shadow-gray-200/50 hover:shadow-2xl hover:shadow-gray-200/80 transition-all duration-300 border border-transparent hover:border-accent-green/20 transform hover:-translate-y-1" data-name="<%= displayName.toLowerCase() %>" data-type="<%= device.filterType %>">
 
-                        <div class="absolute top-3 right-3 sm:top-6 sm:right-6 z-20">
+                        <div class="hidden lg:block absolute top-6 right-6 z-20">
                             <button type="button" onclick="toggleDeviceMenu(event, 'menu-<%= id_val %>')" class="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-dark-text hover:bg-gray-100 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-accent-green/50" aria-label="Device Options">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
                                     <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
@@ -169,11 +169,11 @@
                     </svg>
                 </div>
                 <p class="text-lg text-gray-500 font-medium">Belum ada device untuk user <b><%= username %></b>.</p>
-                <button onclick="openModal()" class="mt-4 text-accent-green font-bold hover:underline">Tambah Device Sekarang</button>
+                <button onclick="openModal()" class="hidden lg:inline-block mt-4 text-accent-green font-bold hover:underline">Tambah Device Sekarang</button>
+                <a href="/devices" class="lg:hidden mt-4 inline-block text-accent-green font-bold hover:underline">Kelola Perangkat</a>
             </div>
         <% } %>
     </main>
-    </div>
 
 
     <div id="deviceModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
@@ -316,8 +316,8 @@
         </div>
     </div>
 
-    <script>
-        let shareDeviceId = null;
+    <script data-pjax-script>
+        var shareDeviceId = null;
 
         // Share Modal
         function openShareModal(deviceId) {
@@ -434,15 +434,18 @@
             document.getElementById('editDeviceModal').classList.add('hidden');
         }
 
-        document.onkeydown = function(evt) {
-            evt = evt || window.event;
-            if (evt.keyCode == 27) {
-                closeModal();
-                closeEditModal();
-                closeShareModal();
-                closeAllDeviceMenus();
-            }
-        };
+        (function bindDashboardEvents() {
+            const opts = window.__pjaxAbort ? { signal: window.__pjaxAbort.signal } : undefined;
+            document.addEventListener('keydown', function(evt) {
+                evt = evt || window.event;
+                if (evt.key === 'Escape' || evt.keyCode == 27) {
+                    closeModal();
+                    closeEditModal();
+                    closeShareModal();
+                    closeAllDeviceMenus();
+                }
+            }, opts);
+        })();
 
         function toggleDeviceMenu(event, menuId) {
             event.preventDefault();
@@ -467,38 +470,43 @@
             });
         }
 
-        document.addEventListener('click', function(event) {
-            const isFilterDropdown = event.target.closest('.filter-dropdown');
-            if (!event.target.closest('.device-dropdown') && !event.target.closest('button[onclick^="toggleDeviceMenu"]')) {
-                closeAllDeviceMenus();
-            }
-            if (!isFilterDropdown) {
-                closeFilterDropdown();
-            }
-        });
+        (function bindDashboardClick() {
+            const opts = window.__pjaxAbort ? { signal: window.__pjaxAbort.signal } : undefined;
+            document.addEventListener('click', function(event) {
+                const isFilterDropdown = event.target.closest('.filter-dropdown');
+                if (!event.target.closest('.device-dropdown') && !event.target.closest('button[onclick^="toggleDeviceMenu"]')) {
+                    closeAllDeviceMenus();
+                }
+                if (!isFilterDropdown) {
+                    closeFilterDropdown();
+                }
+            }, opts);
+        })();
 
         // Custom filter dropdown
-        let filterTypeValue = '';
-        const filterDropdownMenu = document.getElementById('filterTypeMenu');
-        const filterDropdownBtn = document.getElementById('filterTypeBtn');
-        const filterDropdownLabel = document.getElementById('filterTypeLabel');
-        const filterDropdownArrow = document.getElementById('filterTypeArrow');
+        var filterTypeValue = '';
+        var filterDropdownMenu = document.getElementById('filterTypeMenu');
+        var filterDropdownBtn = document.getElementById('filterTypeBtn');
+        var filterDropdownLabel = document.getElementById('filterTypeLabel');
+        var filterDropdownArrow = document.getElementById('filterTypeArrow');
 
         function toggleFilterDropdown(event) {
             event.preventDefault();
             event.stopPropagation();
+            if (!filterDropdownMenu) return;
             filterDropdownMenu.classList.toggle('open');
-            filterDropdownArrow.style.transform = filterDropdownMenu.classList.contains('open') ? 'rotate(180deg)' : '';
+            if (filterDropdownArrow) filterDropdownArrow.style.transform = filterDropdownMenu.classList.contains('open') ? 'rotate(180deg)' : '';
         }
 
         function closeFilterDropdown() {
+            if (!filterDropdownMenu) return;
             filterDropdownMenu.classList.remove('open');
-            filterDropdownArrow.style.transform = '';
+            if (filterDropdownArrow) filterDropdownArrow.style.transform = '';
         }
 
         function selectFilterType(value, label, btn) {
             filterTypeValue = value;
-            filterDropdownLabel.textContent = label;
+            if (filterDropdownLabel) filterDropdownLabel.textContent = label;
             document.querySelectorAll('#filterTypeMenu button').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             closeFilterDropdown();
@@ -506,12 +514,12 @@
         }
 
         // Filter devices
-        const filterSearch = document.getElementById('filterSearch');
-        const deviceCards = document.querySelectorAll('.device-card');
-        const emptyMessage = document.getElementById('filterEmptyMessage');
+        var filterSearch = document.getElementById('filterSearch');
+        var deviceCards = document.querySelectorAll('.device-card');
+        var emptyMessage = document.getElementById('filterEmptyMessage');
 
         function filterDevices() {
-            const searchTerm = filterSearch.value.toLowerCase().trim();
+            const searchTerm = (filterSearch ? filterSearch.value : '').toLowerCase().trim();
             let visibleCount = 0;
 
             deviceCards.forEach(card => {
@@ -533,6 +541,7 @@
             }
         }
 
-        filterSearch.addEventListener('input', filterDevices);
+        if (filterSearch) filterSearch.addEventListener('input', filterDevices);
     </script>
+    </div>
 <%- include('partials/footer') %>

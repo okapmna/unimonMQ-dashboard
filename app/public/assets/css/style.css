@@ -1,1 +1,67 @@
-body { background-color: #FFF8EC; }
+body {
+    background-color: #FFF8EC;
+}
+
+/* Native Cross-Document View Transitions (for /device/:id <-> dock pages) */
+@view-transition {
+    navigation: auto;
+}
+
+#mobile-dock {
+    view-transition-name: mobile-dock;
+}
+
+#app-sidebar {
+    view-transition-name: app-sidebar;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 160ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth PJAX page enter transition */
+@keyframes pjaxFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.pjax-enter {
+    animation: pjaxFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Minimal top progress bar (only appears if fetch > 120ms) */
+#nav-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2.5px;
+    width: 0;
+    background: #386c12;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: width 260ms ease, opacity 180ms ease;
+}
+
+#nav-progress.active {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root),
+    .pjax-enter {
+        animation: none !important;
+    }
+    #nav-progress {
+        transition: none !important;
+    }
+}

@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <%- include('partials/sidebar') %>
 
-    <div class="lg:pl-64">
+    <div id="pjax-container" class="lg:pl-64">
     <main class="max-w-2xl mx-auto px-4 sm:px-6 mt-6 lg:mt-8 pb-28 lg:pb-12">
         <div class="mb-8">
             <h2 class="text-4xl font-bold mt-1">My Profile</h2>
@@ -78,10 +78,18 @@
                 </div>
             </form>
         </div>
-    </main>
-    </div>
 
-    <script>
+        <div class="lg:hidden mt-4">
+            <a href="/logout" class="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 font-bold py-3.5 rounded-lg transition-colors text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                Keluar
+            </a>
+        </div>
+    </main>
+
+    <script data-pjax-script>
         function togglePassword(inputId, iconId) {
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);
@@ -95,4 +103,5 @@
             }
         }
     </script>
+    </div>
 <%- include('partials/footer') %>
