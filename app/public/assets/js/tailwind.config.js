@@ -14,7 +14,10 @@ tailwind.config = {
                 'muted-text': '#888888',
                 'lamp-blue': '#1E90FF',
                 'lamp-yellow': '#FBC02D',
-                'card-shadow': 'rgba(0,0,0,0.1)'
+                'card-shadow': 'rgba(0,0,0,0.1)',
+                'warm-border': '#1A1A1A',
+                'warm-border-dark': '#111111',
+                'warm-border-soft': '#1A1A1A'
             }
         }
     }
