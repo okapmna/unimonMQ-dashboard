@@ -1,6 +1,8 @@
 const pool = require('../config/db');
 
 async function handleIncubator(device, data, buffer) {
+  const logUid = device.device_uid || device.id;
+
   if (buffer.lastTemp === undefined) {
     buffer.lastTemp = parseFloat(data.temperature) || 0;
   }
@@ -23,11 +25,11 @@ async function handleIncubator(device, data, buffer) {
   if (!hasData) {
     // Heartbeat dari perangkat (sensor bermasalah / status online): bukan error
     if (data.sensor_ok === false || data.status === 'online') return;
-    console.log(`[Device ${device.device_id}] Warning: Received data but 'temperature' or 'humidity' keys are missing!`);
+    console.log(`[Device ${logUid}] Warning: Received data but 'temperature' or 'humidity' keys are missing!`);
     return;
   }
 
-  console.log(`[Device ${device.device_id}] Sample added. Total samples: ${buffer.temps.length}`);
+  console.log(`[Device ${logUid}] Sample added. Total samples: ${buffer.temps.length}`);
 
   const now = Date.now();
   if (now - buffer.lastSave < 300000) return;
@@ -62,10 +64,10 @@ async function handleIncubator(device, data, buffer) {
     reason: drastic ? 'drastic_change' : 'interval_5min'
   };
 
-  await pool.query('INSERT INTO device_logs (device_id, data) VALUES (?, ?)',
-    [device.device_id, JSON.stringify(summary)]);
+  await pool.query('INSERT INTO device_logs (device_id, payload) VALUES (?, ?)',
+    [device.id, JSON.stringify(summary)]);
 
-  console.log(`[Device ${device.device_id}] LOG SAVED (${summary.reason}):`, JSON.stringify(summary));
+  console.log(`[Device ${logUid}] LOG SAVED (${summary.reason}):`, JSON.stringify(summary));
 
   buffer.lastTemp = tempStats.avg;
   buffer.lastHum = humStats.avg;

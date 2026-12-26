@@ -1,10 +1,40 @@
 const pool = require('../config/db');
 
-// Field yang diizinkan disimpan (sinkron dengan perintah MQTT inkubator)
+// Field yang diizinkan disimpan (sinkron dengan perintah MQTT inkubator & constraint unimq_v2)
 const ALLOWED = ['target_temp', 'target_hum', 'fan_speed', 'servo_mode', 'servo_interval'];
 
+function sanitizeValue(key, raw) {
+  const v = parseFloat(raw);
+  if (Number.isNaN(v)) return null;
+
+  switch (key) {
+    case 'target_temp': {
+      const rounded = parseFloat(v.toFixed(1));
+      return (rounded >= 30 && rounded <= 40) ? rounded : null;
+    }
+    case 'target_hum': {
+      const rounded = parseFloat(v.toFixed(1));
+      return (rounded >= 0 && rounded <= 100) ? rounded : null;
+    }
+    case 'fan_speed': {
+      const intVal = Math.round(v);
+      return (intVal >= 0 && intVal <= 255) ? intVal : null;
+    }
+    case 'servo_mode': {
+      const intVal = Math.round(v);
+      return (intVal >= 0 && intVal <= 255) ? intVal : null;
+    }
+    case 'servo_interval': {
+      const intVal = Math.round(v);
+      return intVal >= 1 ? intVal : null;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
- * Simpan target dari perintah dashboard. Hanya field yang dikirim yang di-update
+ * Simpan target dari perintah dashboard. Hanya field yang dikirim dan valid yang di-update
  * (partial update), sehingga field lain tidak tertimpa.
  */
 async function saveSettings(deviceId, command) {
@@ -12,9 +42,9 @@ async function saveSettings(deviceId, command) {
   const updates = {};
   for (const key of ALLOWED) {
     if (command[key] === undefined || command[key] === null) continue;
-    const v = parseFloat(command[key]);
-    if (Number.isNaN(v)) continue;
-    updates[key] = v;
+    const clean = sanitizeValue(key, command[key]);
+    if (clean === null) continue;
+    updates[key] = clean;
   }
   if (Object.keys(updates).length === 0) return false;
 

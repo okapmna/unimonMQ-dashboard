@@ -3,7 +3,7 @@ set -euo pipefail
 
 BROKER_HOST="${SIM_BROKER_HOST:-broker.hivemq.com}"
 BROKER_PORT="${SIM_BROKER_PORT:-1883}"
-DEVICE_ID="${SIM_DEVICE_ID:-14}"
+DEVICE_ID="${SIM_DEVICE_ID:-inc-312fb4}"
 TOPIC="${SIM_TOPIC:-incubator/${DEVICE_ID}/data}"
 INTERVAL="${SIM_INTERVAL_SEC:-5}"
 

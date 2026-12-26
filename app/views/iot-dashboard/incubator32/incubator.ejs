@@ -4,7 +4,7 @@
     <script src="/socket.io/socket.io.js"></script>
 
     <div id="data-container"
-        data-device-id="<%= device_data.device_id %>"
+        data-device-id="<%= device_data.device_uid %>"
         data-role="<%= role %>"
         data-chart-labels='<%- JSON.stringify(chart_labels) %>'
         data-chart-temp-avg='<%- JSON.stringify(chart_temp_avg) %>'
@@ -104,8 +104,8 @@
         <header
             class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-12 gap-4 sm:gap-6 border-b border-warm-border-dark pb-4 sm:pb-8">
             <div>
-                <h1 class="text-2xl sm:text-4xl md:text-5xl font-bold text-black leading-tight"><%= device_data.device_name %></h1>
-                <p class="mt-1 mb-1 sm:mb-2 font-mono text-[10px] sm:text-xs font-medium text-gray-500"><%= device_data.device_id %></p>
+                <h1 class="text-2xl sm:text-4xl md:text-5xl font-bold text-black leading-tight"><%= device_data.name %></h1>
+                <p class="mt-1 mb-1 sm:mb-2 font-mono text-[10px] sm:text-xs font-medium text-gray-500"><%= device_data.device_uid %></p>
                 <p id="status" class="mt-2 text-xs sm:text-sm font-medium text-orange-600">Status: Connecting...</p>
             </div>
             <div class="flex flex-col items-start md:items-end mt-2 md:mt-0">
@@ -412,7 +412,7 @@
                 <!-- Foto Utama (2 Kolom) -->
                 <div class="md:col-span-2 relative aspect-[16/10] bg-gray-900 rounded overflow-hidden flex items-center justify-center border-[1.5px] border-[#1A1A1A] group">
                     <img id="inc-latest-photo" 
-                         src="<%= _latestCam ? _latestCam.filepath : '' %>" 
+                         src="<%= _latestCam ? _latestCam.file_path : '' %>" 
                          alt="Kondisi Telur Inkubator" 
                          class="w-full h-full object-contain <%= _latestCam ? '' : 'hidden' %> cursor-pointer transition-transform duration-300 group-hover:scale-[1.02]"
                          onclick="openIncPhotoModal(this.src, document.getElementById('inc-photo-time').innerText, '<%= _latestCam ? _latestCam.id : '' %>')">
@@ -456,8 +456,8 @@
                     <div id="inc-recent-grid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1">
                         <% if (_recentPhotos && _recentPhotos.length > 0) { %>
                             <% _recentPhotos.forEach(p => { %>
-                                <div id="inc-thumb-<%= p.id %>" class="group relative aspect-square rounded overflow-hidden bg-gray-100 border-[1.5px] border-[#1A1A1A] cursor-pointer hover:opacity-90 transition-opacity" onclick="openIncPhotoModal('<%= p.filepath %>', '<%= p.captured_at %>', <%= p.id %>)">
-                                    <img src="<%= p.filepath %>" alt="<%= p.filename %>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy">
+                                <div id="inc-thumb-<%= p.id %>" class="group relative aspect-square rounded overflow-hidden bg-gray-100 border-[1.5px] border-[#1A1A1A] cursor-pointer hover:opacity-90 transition-opacity" onclick="openIncPhotoModal('<%= p.file_path %>', '<%= p.captured_at %>', <%= p.id %>)">
+                                    <img src="<%= p.file_path %>" alt="<%= p.file_name %>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy">
                                     <button onclick="event.stopPropagation(); deleteIncPhoto(<%= p.id %>)" class="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded-sm p-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Hapus">
                                         <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
@@ -607,7 +607,7 @@
                     </div>
                     <div>
                         <h3 class="text-lg font-bold text-gray-900">Modul Kamera ESP32-S3</h3>
-                        <p class="text-xs text-gray-500">Konfigurasi perangkat kamera untuk <%= device_data.device_name %></p>
+                        <p class="text-xs text-gray-500">Konfigurasi perangkat kamera untuk <%= device_data.name %></p>
                     </div>
                 </div>
 
@@ -617,16 +617,16 @@
 
                 <div class="bg-gray-900 text-green-400 font-mono text-xs rounded p-4 mb-4 relative overflow-x-auto select-all">
                     <p><span class="text-accent-brown">// Identitas Perangkat:</span></p>
-                    <p>Inkubator ID : <span class="text-yellow-300 font-bold"><%= device_data.device_id %></span></p>
+                    <p>Inkubator ID : <span class="text-yellow-300 font-bold"><%= device_data.device_uid %></span></p>
                     <p>Camera ID    : <span id="modal-info-mac" class="text-yellow-300 font-bold"><%= device_data.camera_mac || '(Belum disandingkan)' %></span></p>
                     <p class="mt-2"><span class="text-accent-brown">// Broker MQTT:</span></p>
-                    <p>Server : "<span class="text-yellow-300"><%= device_data.broker_url %></span>"</p>
+                    <p>Server : "<span class="text-yellow-300"><%= device_data.broker_host %></span>"</p>
                     <p>Port   : 1883</p>
                     <p class="mt-2"><span class="text-accent-brown">// Topik MQTT Kamera:</span></p>
                     <p><span class="text-gray-400">Subscribe (Perintah) :</span> camera/<span class="text-yellow-300 font-bold" id="modal-info-topic-sub"><%= device_data.camera_mac || '<ID_KAMERA>' %></span>/con</p>
                     <p><span class="text-gray-400">Publish (Status)     :</span> camera/<span class="text-yellow-300 font-bold" id="modal-info-topic-pub"><%= device_data.camera_mac || '<ID_KAMERA>' %></span>/data</p>
                     <p class="mt-2"><span class="text-accent-brown">// Upload Foto via HTTP POST:</span></p>
-                    <p class="text-gray-300">/api/devices/<%= device_data.device_id %>/camera/upload</p>
+                    <p class="text-gray-300">/api/devices/<%= device_data.device_uid %>/camera/upload</p>
                 </div>
 
                 <div class="bg-amber-50 rounded p-4 border border-[#1A1A1A] text-xs text-dark-text mb-5">
@@ -1083,8 +1083,8 @@
 
         function updateTarget(type, change) {
             if (isViewer) return;
-            if (type === 'temp') currentTargetTemp = parseFloat((currentTargetTemp + change).toFixed(1));
-            else if (type === 'hum') currentTargetHum = currentTargetHum + change;
+            if (type === 'temp') currentTargetTemp = Math.min(40, Math.max(30, parseFloat((currentTargetTemp + change).toFixed(1))));
+            else if (type === 'hum') currentTargetHum = Math.min(100, Math.max(0, currentTargetHum + change));
             else if (type === 'fan') currentTargetFan = Math.max(0, Math.min(100, currentTargetFan + change));
 
             document.getElementById('target-temp').innerText = currentTargetTemp.toFixed(1) + ' °C';
@@ -1302,7 +1302,7 @@
         let currentModalPhotoId = null;
 
         // --- BOUNDING BOX (GAMBAR ANOTASI) STATE ---
-        let mainPhotoPaths = { original: '<%= _latestCam ? _latestCam.filepath : '' %>', annotated: null };
+        let mainPhotoPaths = { original: '<%= _latestCam ? _latestCam.file_path : '' %>', annotated: null };
         let bboxOn = false;
         let modalPhotoPaths = { original: null, annotated: null };
         let modalBboxOn = false;
@@ -1386,7 +1386,7 @@
             if (retryEl) retryEl.classList.add('hidden');
 
             // Sinkronkan tampilan bounding box (hanya saat analisis selesai & ada gambar anotasi)
-            mainPhotoPaths.annotated = (result && result.status === 'done') ? (result.annotated_filepath || null) : null;
+            mainPhotoPaths.annotated = (result && result.status === 'done') ? (result.annotated_path || result.annotated_filepath || null) : null;
             if (bboxOn && !mainPhotoPaths.annotated) bboxOn = false;
             applyMainPhotoSrc();
             updateBBoxToggle();
@@ -1420,8 +1420,9 @@
             statusEl.className = 'text-xs text-emerald-600 mt-0.5 font-semibold';
             statsEl.classList.remove('hidden');
 
-            if (result.annotated_filepath) {
-                linkEl.href = result.annotated_filepath;
+            const annotatedUrl = result.annotated_path || result.annotated_filepath;
+            if (annotatedUrl) {
+                linkEl.href = annotatedUrl;
                 linkEl.classList.remove('hidden');
             }
         }
@@ -1640,14 +1641,16 @@
             latestPhotoId = Number(photo.id);
             latestFertility = null;
             fertilityByPhotoId[latestPhotoId] = null;
-            mainPhotoPaths = { original: photo.filepath, annotated: null };
+            const photoPath = photo.file_path || photo.filepath;
+            const photoName = photo.file_name || photo.filename || 'capture.jpg';
+            mainPhotoPaths = { original: photoPath, annotated: null };
             bboxOn = false;
             renderFertilityPanel(null);
 
             if (photoEl) {
-                photoEl.src = photo.filepath + '?t=' + Date.now();
+                photoEl.src = photoPath + '?t=' + Date.now();
                 photoEl.classList.remove('hidden');
-                photoEl.onclick = () => openIncPhotoModal(photo.filepath, photo.captured_at, photo.id);
+                photoEl.onclick = () => openIncPhotoModal(photoPath, photo.captured_at, photo.id);
             }
             if (noPhotoEl) noPhotoEl.classList.add('hidden');
             if (timeEl) {
@@ -1667,14 +1670,22 @@
             // Tambahkan ke mini grid
             const grid = document.getElementById('inc-recent-grid');
             if (grid) {
+                const emptyThumbs = document.getElementById('inc-empty-thumbs');
+                if (emptyThumbs) emptyThumbs.remove();
                 const thumb = document.createElement('div');
-                thumb.className = 'aspect-square rounded overflow-hidden bg-gray-100 border-[1.5px] border-[#1A1A1A] cursor-pointer hover:opacity-80 transition-opacity animate-fade-in';
-                thumb.onclick = () => openIncPhotoModal(photo.filepath, photo.captured_at, photo.id);
-                thumb.innerHTML = `<img src="${photo.filepath}" alt="${photo.filename}" class="w-full h-full object-cover" loading="lazy">`;
+                thumb.id = `inc-thumb-${photo.id}`;
+                thumb.className = 'group relative aspect-square rounded overflow-hidden bg-gray-100 border-[1.5px] border-[#1A1A1A] cursor-pointer hover:opacity-90 transition-opacity';
+                thumb.onclick = () => openIncPhotoModal(photoPath, photo.captured_at, photo.id);
+                thumb.innerHTML = `<img src="${photoPath}" alt="${photoName}" class="w-full h-full object-cover" loading="lazy">`;
                 if (grid.firstChild) {
                     grid.insertBefore(thumb, grid.firstChild);
                 } else {
                     grid.appendChild(thumb);
+                }
+                const countEl = document.getElementById('inc-photos-count');
+                if (countEl) {
+                    const cur = parseInt(countEl.innerText, 10) || 0;
+                    countEl.innerText = (cur + 1) + ' Foto';
                 }
             }
         });
@@ -1982,7 +1993,7 @@
             const modalFert = currentModalPhotoId !== null ? fertilityByPhotoId[currentModalPhotoId] : null;
             modalPhotoPaths = {
                 original: src,
-                annotated: (modalFert && modalFert.status === 'done' && modalFert.annotated_filepath) ? modalFert.annotated_filepath : null
+                annotated: (modalFert && modalFert.status === 'done') ? (modalFert.annotated_path || modalFert.annotated_filepath || null) : null
             };
             modalBboxOn = false;
 

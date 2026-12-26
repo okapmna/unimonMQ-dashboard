@@ -64,85 +64,115 @@ io.use((socket, next) => {
     if (!username || !userId) return next(new Error('Authentication required'));
     socket.username = username;
     socket.userId = userId;
+    socket.deviceNumericIds = {};
+    socket.deviceRoles = {};
     next();
 });
 
 io.on('connection', (socket) => {
     console.log(`[WS] User connected: ${socket.username}`);
 
-    socket.on('join-device', async (deviceId) => {
+    socket.on('join-device', async (deviceUid) => {
         try {
             const [rows] = await pool.query(`
-                SELECT 1 FROM device_user du
-                JOIN user u ON du.user_id = u.user_id
-                WHERE du.device_id = ? AND u.user_id = ?
-            `, [deviceId, socket.userId]);
+                SELECT d.id, d.device_uid, du.role
+                FROM device_users du
+                JOIN devices d ON d.id = du.device_id
+                JOIN device_types t ON t.id = d.device_type_id
+                WHERE d.device_uid = ? AND du.user_id = ? AND t.code = 'esp32-inkubator'
+                LIMIT 1
+            `, [deviceUid, socket.userId]);
             if (rows.length > 0) {
-                socket.join(`device:${deviceId}`);
-                socket.emit('joined', deviceId);
-                console.log(`[WS] ${socket.username} joined device:${deviceId}`);
+                socket.deviceNumericIds[deviceUid] = rows[0].id;
+                socket.deviceRoles[deviceUid] = rows[0].role;
+                socket.join(`device:${deviceUid}`);
+                socket.emit('joined', deviceUid);
+                console.log(`[WS] ${socket.username} joined device:${deviceUid} (${rows[0].role})`);
             } else {
-                socket.emit('error', 'Access denied to device ' + deviceId);
+                socket.emit('error', 'Access denied to device ' + deviceUid);
             }
         } catch (err) {
             socket.emit('error', 'Failed to join device');
         }
     });
 
-    socket.on('leave-device', (deviceId) => {
-        socket.leave(`device:${deviceId}`);
+    socket.on('leave-device', (deviceUid) => {
+        socket.leave(`device:${deviceUid}`);
+        delete socket.deviceNumericIds[deviceUid];
+        delete socket.deviceRoles[deviceUid];
     });
 
-    socket.on('request-info', (deviceId) => {
-        if (!socket.rooms.has(`device:${deviceId}`)) return;
-        deviceManager.publish(deviceId, 'dev_getinfo');
-        deviceManager.requestCameraPing(deviceId);
+    socket.on('request-info', (deviceUid) => {
+        if (!socket.rooms.has(`device:${deviceUid}`)) return;
+        deviceManager.publish(deviceUid, 'dev_getinfo');
+        deviceManager.requestCameraPing(deviceUid);
     });
 
     socket.on('camera-ping', (payload) => {
-        const deviceId = typeof payload === 'object' ? payload.deviceId : payload;
-        if (!socket.rooms.has(`device:${deviceId}`)) return;
-        deviceManager.requestCameraPing(deviceId);
+        const deviceUid = typeof payload === 'object' ? payload.deviceId : payload;
+        if (!socket.rooms.has(`device:${deviceUid}`)) return;
+        deviceManager.requestCameraPing(deviceUid);
     });
 
     socket.on('device-control', async (payload) => {
-        const { deviceId, command } = payload;
-        if (!socket.rooms.has(`device:${deviceId}`)) {
+        const { deviceId: deviceUid, command } = payload;
+        if (!socket.rooms.has(`device:${deviceUid}`)) {
             return socket.emit('error', 'Access denied');
         }
-        const published = deviceManager.publish(deviceId, command);
+        if (socket.deviceRoles[deviceUid] === 'viewer') {
+            return socket.emit('error', 'Viewer hanya dapat membaca data');
+        }
+        const published = deviceManager.publish(deviceUid, command);
         // Simpan target ke DB walau perangkat offline agar bisa diterapkan saat online kembali
         let saved = false;
         try {
-            saved = await deviceSettings.saveSettings(deviceId, command);
+            const numericId = socket.deviceNumericIds[deviceUid];
+            if (numericId) {
+                saved = await deviceSettings.saveSettings(numericId, command);
+            }
         } catch (e) {
             console.error('[WS device-control save error]', e.message);
         }
-        socket.emit('control-ack', { deviceId, published, saved });
+        socket.emit('control-ack', { deviceId: deviceUid, published, saved });
     });
 
     socket.on('camera-capture', async (payload) => {
-        const deviceId = typeof payload === 'object' ? payload.deviceId : payload;
-        if (!socket.rooms.has(`device:${deviceId}`)) {
-            return socket.emit('error', 'Access denied to camera ' + deviceId);
+        const deviceUid = typeof payload === 'object' ? payload.deviceId : payload;
+        if (!socket.rooms.has(`device:${deviceUid}`)) {
+            return socket.emit('error', 'Access denied to camera ' + deviceUid);
+        }
+        if (socket.deviceRoles[deviceUid] === 'viewer') {
+            return socket.emit('error', 'Viewer tidak dapat mengambil foto');
         }
         try {
-            const [rows] = await pool.query('SELECT camera_mac FROM device WHERE device_id = ?', [deviceId]);
-            const camera_mac = rows.length > 0 ? rows[0].camera_mac : null;
-            const serverUrl = 'http://10.10.10.30:8180';
+            const numericId = socket.deviceNumericIds[deviceUid];
+            let camera_mac = null;
+            if (numericId) {
+                const [camRows] = await pool.query(
+                    'SELECT id, device_uid, mac_address FROM devices WHERE parent_device_id = ? ORDER BY id DESC LIMIT 1',
+                    [numericId]
+                );
+                if (camRows.length > 0) {
+                    camera_mac = camRows[0].mac_address || camRows[0].device_uid;
+                } else {
+                    const [incRows] = await pool.query('SELECT mac_address FROM devices WHERE id = ? LIMIT 1', [numericId]);
+                    camera_mac = incRows.length > 0 ? incRows[0].mac_address : null;
+                }
+            }
+            const serverUrl = process.env.SERVER_URL || 'http://10.10.10.30:8180';
             const cmd = JSON.stringify({
                 action: 'capture',
-                incubator_id: deviceId,
-                camera_mac: camera_mac,
+                incubator_id: deviceUid,
+                camera_mac,
                 server_url: serverUrl,
-                upload_url: `${serverUrl}/api/devices/${deviceId}/camera/upload?cam_mac=${camera_mac || ''}`,
+                upload_url: `${serverUrl}/api/devices/${deviceUid}/camera/upload?cam_mac=${camera_mac || ''}`,
                 timestamp: Date.now()
             });
-            deviceManager.publish(deviceId, cmd);
+            deviceManager.publish(deviceUid, cmd);
             if (camera_mac) {
-                deviceManager.publish(deviceId, cmd, `camera/${camera_mac}/con`);
+                deviceManager.publish(deviceUid, cmd, `camera/${camera_mac}/con`);
             }
-            io.to(`device:${deviceId}`).emit('camera-status', { status: 'capturing', message: 'Trigger foto terkirim...' });
+            io.to(`device:${deviceUid}`).emit('camera-status', { status: 'capturing', message: 'Trigger foto terkirim...' });
         } catch (e) {
             console.error('[WS camera-capture error]', e.message);
         }
