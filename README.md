@@ -38,10 +38,32 @@ docker compose -f docker-compose.yml up -d --build
 Use the explicit `-f docker-compose.yml` in production so `docker-compose.override.yml` (development mode) is not loaded.
 
 ### 4. Database Initialization
-1. Open **phpMyAdmin** at `http://localhost:8082`.
-2. Log in with user: `root` and password: `rootpassword` (or as configured in `docker-compose.yml`).
-3. Import the `database/unimq.sql` file into the `unimq` database.
-   *Note: Ensure the `device_logs` table is present to enable history features.*
+`database/unimq.sql` creates and uses the **`unimq_v2`** database, matching
+`DB_NAME=unimq_v2` in `app/.env`.
+
+On a fresh database volume, `docker compose` imports the schema automatically
+through `/docker-entrypoint-initdb.d`, so no manual step is needed. You can also
+import it manually via **phpMyAdmin** at `http://localhost:8082` (login with
+user `root` and password `rootpassword`), then import `database/unimq.sql` and let
+it create `unimq_v2` (do not import it into the old `unimq` database).
+
+If you already have an old `db_data` volume from before `MYSQL_DATABASE` was
+changed to `unimq_v2`, the automatic import and grants will not run on it.
+Either recreate the volume:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+or, to keep existing data, grant the app user access to `unimq_v2`:
+
+```bash
+docker exec mariadb_db mariadb -uroot -prootpassword \
+  -e "GRANT ALL PRIVILEGES ON unimq_v2.* TO 'user_app'@'%'; FLUSH PRIVILEGES;"
+```
+
+Default login after importing `database/unimq.sql`: `admin` / `admin123`.
 
 ### 5. Access the App
 Open your browser and navigate to:

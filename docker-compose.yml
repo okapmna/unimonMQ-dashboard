@@ -39,7 +39,7 @@ services:
       - "3316:3306"
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: unimq
+      MYSQL_DATABASE: unimq_v2
       MYSQL_USER: user_app
       MYSQL_PASSWORD: password_app
     healthcheck:
@@ -50,6 +50,8 @@ services:
       retries: 5
     volumes:
       - db_data:/var/lib/mysql
+      # Dijalankan otomatis hanya saat volume db masih baru/kosong
+      - ./database/unimq.sql:/docker-entrypoint-initdb.d/01-unimq.sql:ro
     networks:
       - app-network
 

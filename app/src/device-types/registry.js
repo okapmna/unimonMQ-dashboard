@@ -5,11 +5,11 @@ const registry = {
     views: {
       main: {
         template: 'iot-dashboard/incubator32/incubator',
-        body_class: 'p-6 md:p-12 min-h-screen flex flex-col font-sans text-gray-800',
+        body_class: 'min-h-screen flex flex-col font-sans text-gray-800',
       },
       servo: {
         template: 'iot-dashboard/incubator32/servo',
-        body_class: 'p-6 md:p-12 min-h-screen flex flex-col font-sans text-gray-800',
+        body_class: 'min-h-screen flex flex-col font-sans text-gray-800',
       },
     },
     topics: {

@@ -96,6 +96,39 @@ class DeviceController {
 
     async handleDashboardPost(req, res, defaultRedirect = '/dashboard') {
         const redirectTo = req.body.redirect_to === '/devices' ? '/devices' : defaultRedirect;
+        const wantsJson = req.get('X-Requested-With') === 'fetch-json';
+        const viewName = redirectTo === '/devices' ? 'devices' : 'dashboard';
+        const pageTitle = redirectTo === '/devices' ? 'UNIMQ - Kelola Inkubator' : 'UNIMQ - Dashboard Inkubator';
+
+        const sendResult = async (toast, statusCode = 200) => {
+            if (!wantsJson) {
+                req.session.toast = toast;
+                return res.redirect(redirectTo);
+            }
+            if (statusCode >= 400 || toast.type === 'error') {
+                return res.status(statusCode >= 400 ? statusCode : 400).json({ ok: false, toast });
+            }
+            try {
+                const processedDevices = await this.getUserDevicesProcessed(req.session.user_id);
+                return res.render(viewName, {
+                    page_title: pageTitle,
+                    body_class: 'bg-cream-bg text-dark-text min-h-screen font-sans selection:bg-accent-green selection:text-white pb-20',
+                    username: req.session.username,
+                    devices: processedDevices,
+                    toast: null,
+                }, (err, html) => {
+                    if (err) {
+                        console.error('[handleDashboardPost render error]', err);
+                        return res.json({ ok: true, toast, html: null });
+                    }
+                    return res.json({ ok: true, toast, html });
+                });
+            } catch (renderErr) {
+                console.error('[handleDashboardPost fetch error]', renderErr);
+                return res.json({ ok: true, toast, html: null });
+            }
+        };
+
         try {
             const ownerId = req.session.user_id;
 
@@ -107,16 +140,14 @@ class DeviceController {
                 const mqttPassword = (req.body.mqtt_password ?? req.body.mq_pass ?? '').trim() || null;
 
                 if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
-                    req.session.toast = { type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' };
-                    return res.redirect(redirectTo);
+                    return sendResult({ type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' }, 400);
                 }
 
                 const [typeRows] = await pool.query(
                     "SELECT id FROM device_types WHERE code = 'esp32-inkubator' LIMIT 1"
                 );
                 if (typeRows.length === 0) {
-                    req.session.toast = { type: 'error', message: 'Tipe perangkat esp32-inkubator belum terdaftar di database!' };
-                    return res.redirect(redirectTo);
+                    return sendResult({ type: 'error', message: 'Tipe perangkat esp32-inkubator belum terdaftar di database!' }, 500);
                 }
 
                 const newDeviceUid = await generateDeviceUid();
@@ -129,8 +160,8 @@ class DeviceController {
                     "INSERT INTO device_users (device_id, user_id, role, shared_by) VALUES (?, ?, 'owner', NULL)",
                     [insertResult.insertId, ownerId]
                 );
-                req.session.toast = { type: 'success', message: 'Berhasil menambah inkubator!' };
                 deviceManager.syncDevices();
+                return sendResult({ type: 'success', message: 'Berhasil menambah inkubator!' }, 200);
             } else if (req.body.edit_device !== undefined) {
                 const deviceUid = (req.body.edit_device_uid || req.body.edit_device_id || '').trim();
                 const name = (req.body.edit_name || req.body.edit_device_name || '').trim();
@@ -140,14 +171,12 @@ class DeviceController {
                 const mqttPassword = (req.body.edit_mqtt_password ?? req.body.edit_mq_pass ?? '').trim() || null;
 
                 if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
-                    req.session.toast = { type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' };
-                    return res.redirect(redirectTo);
+                    return sendResult({ type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' }, 400);
                 }
 
                 const device = await resolveIncubatorByUid(deviceUid);
                 if (!device) {
-                    req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
-                    return res.redirect(redirectTo);
+                    return sendResult({ type: 'error', message: 'Inkubator tidak ditemukan!' }, 404);
                 }
 
                 const [ownerCheck] = await pool.query(
@@ -155,8 +184,7 @@ class DeviceController {
                     [device.id, ownerId]
                 );
                 if (ownerCheck.length === 0) {
-                    req.session.toast = { type: 'error', message: 'Hanya owner yang bisa edit inkubator!' };
-                    return res.redirect(redirectTo);
+                    return sendResult({ type: 'error', message: 'Hanya owner yang bisa edit inkubator!' }, 403);
                 }
 
                 await pool.query(
@@ -167,33 +195,31 @@ class DeviceController {
                     "UPDATE devices SET broker_host = ?, broker_port = ?, mqtt_username = ?, mqtt_password = ? WHERE parent_device_id = ?",
                     [brokerHost, brokerPort, mqttUsername, mqttPassword, device.id]
                 );
-                req.session.toast = { type: 'success', message: 'Berhasil memperbarui inkubator!' };
                 deviceManager.syncDevices();
+                return sendResult({ type: 'success', message: 'Berhasil memperbarui inkubator!' }, 200);
             } else if (req.body.btn_hapus_pintar !== undefined) {
                 const { id_hapus_target, nama_kolom_target } = req.body;
                 if (nama_kolom_target === 'device_uid' || nama_kolom_target === 'device_id') {
                     const device = await resolveIncubatorByUid(id_hapus_target);
                     if (!device) {
-                        req.session.toast = { type: 'error', message: 'Inkubator tidak ditemukan!' };
-                        return res.redirect(redirectTo);
+                        return sendResult({ type: 'error', message: 'Inkubator tidak ditemukan!' }, 404);
                     }
                     const [ownerCheck] = await pool.query(
                         "SELECT 1 FROM device_users WHERE device_id = ? AND user_id = ? AND role = 'owner'",
                         [device.id, ownerId]
                     );
                     if (ownerCheck.length === 0) {
-                        req.session.toast = { type: 'error', message: 'Hanya owner yang bisa hapus inkubator!' };
-                        return res.redirect(redirectTo);
+                        return sendResult({ type: 'error', message: 'Hanya owner yang bisa hapus inkubator!' }, 403);
                     }
                     await pool.query("DELETE FROM devices WHERE id = ?", [device.id]);
-                    req.session.toast = { type: 'success', message: 'Berhasil! Inkubator terhapus.' };
                     deviceManager.syncDevices();
+                    return sendResult({ type: 'success', message: 'Berhasil! Inkubator terhapus.' }, 200);
                 }
             }
         } catch (e) {
-            req.session.toast = { type: 'error', message: 'Action failed: ' + e.message };
+            return sendResult({ type: 'error', message: 'Action failed: ' + e.message }, 500);
         }
-        res.redirect(redirectTo);
+        return sendResult({ type: 'error', message: 'Aksi tidak dikenali.' }, 400);
     }
 
     async apiGetDevices(req, res) {
