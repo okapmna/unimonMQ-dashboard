@@ -9,6 +9,7 @@ const cookieParser = require('cookie-parser');
 const deviceManager = require('./src/services/DeviceManager');
 const eventBus = require('./src/services/eventBus');
 const deviceSettings = require('./src/services/deviceSettings');
+const rememberMe = require('./src/services/rememberMe');
 const pool = require('./src/config/db');
 const webRouter = require('./routes/web');
 const apiRouter = require('./routes/api');
@@ -31,11 +32,23 @@ app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.json({ limit: '15mb' }));
 app.use(cookieParser());
 app.use(session({
-    secret: 'unimq-secret-key',
+    secret: process.env.SESSION_SECRET || 'unimq-secret-key',
     resave: false,
     saveUninitialized: false,
-    cookie: { secure: false, maxAge: 30 * 24 * 60 * 60 * 1000 }
+    cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.COOKIE_SECURE === 'true'
+    }
 }));
+
+// Auto-login via Remember Me cookie (user_tokens)
+app.use(async (req, res, next) => {
+    if (!req.session.user_id && req.cookies && req.cookies[rememberMe.COOKIE_NAME]) {
+        await rememberMe.restoreSessionFromRememberCookie(req, res);
+    }
+    next();
+});
 
 // Trace Middleware (Optional)
 app.use((req, res, next) => {
@@ -45,6 +58,7 @@ app.use((req, res, next) => {
         req.get('X-Requested-With') === 'fetch-json' ||
         req.path === '/dashboard' ||
         req.path === '/devices' ||
+        req.path === '/notifications' ||
         req.path === '/profile' ||
         req.path.startsWith('/device/')
     ) {
@@ -83,6 +97,7 @@ io.use((socket, next) => {
 
 io.on('connection', (socket) => {
     console.log(`[WS] User connected: ${socket.username}`);
+    socket.join(`user:${socket.userId}`);
 
     socket.on('join-device', async (deviceUid) => {
         try {
@@ -99,6 +114,10 @@ io.on('connection', (socket) => {
                 socket.deviceRoles[deviceUid] = rows[0].role;
                 socket.join(`device:${deviceUid}`);
                 socket.emit('joined', deviceUid);
+                socket.emit('broker-status', {
+                    deviceId: deviceUid,
+                    ...deviceManager.getBrokerStatus(deviceUid)
+                });
                 console.log(`[WS] ${socket.username} joined device:${deviceUid} (${rows[0].role})`);
             } else {
                 socket.emit('error', 'Access denied to device ' + deviceUid);
@@ -116,8 +135,20 @@ io.on('connection', (socket) => {
 
     socket.on('request-info', (deviceUid) => {
         if (!socket.rooms.has(`device:${deviceUid}`)) return;
+        socket.emit('broker-status', {
+            deviceId: deviceUid,
+            ...deviceManager.getBrokerStatus(deviceUid)
+        });
         deviceManager.publish(deviceUid, 'dev_getinfo');
         deviceManager.requestCameraPing(deviceUid);
+    });
+
+    socket.on('request-broker-status', (deviceUid) => {
+        if (!socket.rooms.has(`device:${deviceUid}`)) return;
+        socket.emit('broker-status', {
+            deviceId: deviceUid,
+            ...deviceManager.getBrokerStatus(deviceUid)
+        });
     });
 
     socket.on('camera-ping', (payload) => {
@@ -134,8 +165,9 @@ io.on('connection', (socket) => {
         if (socket.deviceRoles[deviceUid] === 'viewer') {
             return socket.emit('error', 'Viewer hanya dapat membaca data');
         }
-        const published = deviceManager.publish(deviceUid, command);
-        // Simpan target ke DB walau perangkat offline agar bisa diterapkan saat online kembali
+        const mqttPayload = deviceSettings.toCommand(command) || command;
+        const published = deviceManager.publish(deviceUid, mqttPayload);
+        // Simpan target & batch_preset_id ke DB walau perangkat offline agar bisa diterapkan saat online kembali
         let saved = false;
         try {
             const numericId = socket.deviceNumericIds[deviceUid];
@@ -193,6 +225,18 @@ io.on('connection', (socket) => {
     socket.on('disconnect', () => {
         console.log(`[WS] User disconnected: ${socket.username}`);
     });
+});
+
+// Event Bus: Forward broker connection status to Socket.IO clients
+eventBus.on('broker-status', (payload) => {
+    io.to(`device:${payload.deviceId}`).emit('broker-status', payload);
+});
+
+// Event Bus: Forward user notifications to Socket.IO clients
+eventBus.on('user-notification', (notif) => {
+    if (notif && notif.user_id) {
+        io.to(`user:${notif.user_id}`).emit('notification', notif);
+    }
 });
 
 // Event Bus: Forward MQTT data to Socket.IO clients

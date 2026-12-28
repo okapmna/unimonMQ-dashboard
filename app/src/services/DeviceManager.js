@@ -5,12 +5,142 @@ const { getTopicConfig } = require('../device-types/registry');
 const deviceSettings = require('./deviceSettings');
 const { handleIncubator } = require('../handlers/incubator');
 const { handleEspcam } = require('../handlers/espcam');
+const { decryptSecret } = require('../utils/crypto');
+const notificationService = require('./notificationService');
 
 class DeviceManager {
   constructor() {
     this.mqttClients = {};
     this.deviceBuffers = {};
     this.deviceInfo = {};
+    this.brokerStatus = {};
+    this.connectTimers = {};
+  }
+
+  formatBrokerError(err) {
+    if (!err) return 'Gagal terhubung ke broker';
+    const msg = String(err.message || err);
+    const code = err.code ? String(err.code) : '';
+    const combined = `${code} ${msg}`.toLowerCase();
+
+    if (combined.includes('enotfound') || combined.includes('eai_again')) {
+      return 'Host broker tidak ditemukan';
+    }
+    if (combined.includes('econnrefused')) {
+      return 'Koneksi ke broker ditolak';
+    }
+    if (combined.includes('etimedout') || combined.includes('timeout')) {
+      return 'Koneksi ke broker timeout';
+    }
+    if (combined.includes('ehostunreach') || combined.includes('enetunreach')) {
+      return 'Host broker tidak dapat dijangkau';
+    }
+    if (combined.includes('not authorized') || combined.includes('bad username') || combined.includes('connection refused: not authorized') || combined.includes('connection refused: bad')) {
+      return 'Autentikasi broker gagal';
+    }
+    if (combined.includes('econnreset') || combined.includes('socket hang up')) {
+      return 'Koneksi broker terputus';
+    }
+    if (combined.includes('certificate') || combined.includes('wrong_version_number') || combined.includes('tls') || combined.includes('ssl')) {
+      return 'Kesalahan TLS/SSL broker';
+    }
+    return msg || 'Gagal terhubung ke broker';
+  }
+
+  setBrokerStatus(uid, patch) {
+    const prev = this.brokerStatus[uid] || {};
+    const next = {
+      online: Boolean(patch.online),
+      status: patch.status || (patch.online ? 'online' : 'offline'),
+      error: patch.online ? null : (patch.error !== undefined ? patch.error : (prev.error || null)),
+      broker: patch.broker !== undefined ? patch.broker : (prev.broker || null),
+      updatedAt: Date.now()
+    };
+
+    const changed =
+      prev.online !== next.online ||
+      prev.status !== next.status ||
+      prev.error !== next.error ||
+      prev.broker !== next.broker;
+
+    this.brokerStatus[uid] = next;
+    if (changed) {
+      eventBus.emit('broker-status', { deviceId: uid, ...next });
+
+      // Kirim notifikasi ketika status broker berubah dari online -> offline atau offline -> online
+      const dev = this.deviceInfo[uid];
+      if (dev && dev.id) {
+        if (prev.online === true && !next.online && next.status === 'offline') {
+          notificationService.notifyDeviceUsers(dev.id, {
+            type: 'warning',
+            title: `Broker Offline — ${dev.name || uid}`,
+            message: next.error || 'Koneksi ke broker MQTT terputus.',
+            link: `/device/${uid}`,
+            dedupeKey: `broker-offline:${uid}`,
+            cooldownMs: 5 * 60 * 1000
+          }).catch(() => {});
+        } else if (prev.status === 'offline' && next.online === true) {
+          notificationService.notifyDeviceUsers(dev.id, {
+            type: 'success',
+            title: `Broker Online — ${dev.name || uid}`,
+            message: 'Koneksi ke broker MQTT kembali terhubung.',
+            link: `/device/${uid}`,
+            dedupeKey: `broker-online:${uid}`,
+            cooldownMs: 5 * 60 * 1000
+          }).catch(() => {});
+        }
+      }
+    }
+    return next;
+  }
+
+  getBrokerStatus(uid) {
+    const client = this.mqttClients[uid];
+    const stored = this.brokerStatus[uid];
+    const isConnected = Boolean(client && client.connected);
+
+    if (isConnected) {
+      return {
+        online: true,
+        status: 'online',
+        error: null,
+        broker: stored ? stored.broker : null,
+        updatedAt: stored ? stored.updatedAt : Date.now()
+      };
+    }
+
+    if (stored) {
+      return {
+        online: false,
+        status: stored.status === 'online' ? 'offline' : stored.status,
+        error: stored.error || (stored.status === 'connecting' ? null : 'Broker tidak terhubung'),
+        broker: stored.broker || null,
+        updatedAt: stored.updatedAt
+      };
+    }
+
+    return {
+      online: false,
+      status: 'offline',
+      error: 'Broker belum terhubung',
+      broker: null,
+      updatedAt: Date.now()
+    };
+  }
+
+  getBrokerStatuses(uids) {
+    const result = {};
+    for (const uid of uids) {
+      result[uid] = this.getBrokerStatus(uid);
+    }
+    return result;
+  }
+
+  clearConnectTimer(uid) {
+    if (this.connectTimers[uid]) {
+      clearTimeout(this.connectTimers[uid]);
+      delete this.connectTimers[uid];
+    }
   }
 
   async syncDevices() {
@@ -40,6 +170,7 @@ class DeviceManager {
 
       const rows = incubators.map((d) => ({
         ...d,
+        mqtt_password: decryptSecret(d.mqtt_password),
         camera_mac: camByParent[d.id] || d.mac_address || null,
       }));
 
@@ -64,6 +195,8 @@ class DeviceManager {
 
         if (brokerChanged) {
           console.log(`[Device ${uid}] Broker config changed, reconnecting...`);
+          this.clearConnectTimer(uid);
+          existingClient.removeAllListeners();
           existingClient.end(true);
           delete this.mqttClients[uid];
           this.connectDevice(device);
@@ -88,10 +221,15 @@ class DeviceManager {
       for (const uid in this.mqttClients) {
         if (!currentDeviceUids.includes(uid)) {
           console.log(`[System] Removing device ${uid}`);
-          if (this.mqttClients[uid]) this.mqttClients[uid].end();
+          this.clearConnectTimer(uid);
+          if (this.mqttClients[uid]) {
+            this.mqttClients[uid].removeAllListeners();
+            this.mqttClients[uid].end(true);
+          }
           delete this.mqttClients[uid];
           delete this.deviceBuffers[uid];
           delete this.deviceInfo[uid];
+          delete this.brokerStatus[uid];
         }
       }
     } catch (err) {
@@ -101,31 +239,68 @@ class DeviceManager {
 
   connectDevice(device) {
     const uid = device.device_uid;
-    const port = parseInt(device.broker_port, 10) || 1883;
+    const rawHost = (device.broker_host || '').trim();
+    const cleanHost = rawHost.replace(/^[a-zA-Z]+:\/\//, '').replace(/\/.*$/, '');
+    const port = parseInt(device.broker_port, 10);
+    const brokerLabel = cleanHost && Number.isInteger(port) ? `${cleanHost}:${port}` : (rawHost || '-');
+
+    this.deviceInfo[uid] = device;
+    this.clearConnectTimer(uid);
+
+    if (!cleanHost || /\s/.test(cleanHost) || !Number.isInteger(port) || port < 1 || port > 65535) {
+      console.log(`[Device ${uid}] Invalid broker config: host="${rawHost}", port="${device.broker_port}"`);
+      this.setBrokerStatus(uid, {
+        online: false,
+        status: 'offline',
+        error: 'Konfigurasi host atau port broker tidak valid',
+        broker: brokerLabel
+      });
+      return;
+    }
+
     let brokerUrl;
     if (port === 1883) {
-      brokerUrl = `mqtt://${device.broker_host}:${port}`;
+      brokerUrl = `mqtt://${cleanHost}:${port}`;
     } else if (port === 8883) {
-      brokerUrl = `mqtts://${device.broker_host}:${port}`;
+      brokerUrl = `mqtts://${cleanHost}:${port}`;
     } else if (port === 8884) {
-      brokerUrl = `wss://${device.broker_host}:${port}/mqtt`;
+      brokerUrl = `wss://${cleanHost}:${port}/mqtt`;
     } else if (port === 8000) {
-      brokerUrl = `ws://${device.broker_host}:${port}/mqtt`;
+      brokerUrl = `ws://${cleanHost}:${port}/mqtt`;
     } else {
-      brokerUrl = `wss://${device.broker_host}:${port}/mqtt`;
+      brokerUrl = `wss://${cleanHost}:${port}/mqtt`;
     }
 
     console.log(`[Device ${uid}] Connecting to ${brokerUrl}...`);
-
-    const client = mqtt.connect(brokerUrl, {
-      clientId: `worker_${uid}_${Math.random().toString(16).substr(2, 4)}`,
-      username: device.mqtt_username || undefined,
-      password: device.mqtt_password || undefined,
-      reconnectPeriod: 5000,
+    this.setBrokerStatus(uid, {
+      online: false,
+      status: 'connecting',
+      error: null,
+      broker: brokerLabel
     });
 
+    let client;
+    try {
+      client = mqtt.connect(brokerUrl, {
+        clientId: `worker_${uid}_${Math.random().toString(16).substr(2, 4)}`,
+        username: device.mqtt_username || undefined,
+        password: device.mqtt_password || undefined,
+        connectTimeout: 5000,
+        keepalive: 30,
+        reconnectPeriod: 5000,
+      });
+    } catch (err) {
+      console.error(`[Device ${uid}] Failed to initialize MQTT client:`, err.message);
+      this.setBrokerStatus(uid, {
+        online: false,
+        status: 'offline',
+        error: this.formatBrokerError(err),
+        broker: brokerLabel
+      });
+      return;
+    }
+
     this.mqttClients[uid] = client;
-    this.deviceInfo[uid] = device;
     this.deviceBuffers[uid] = {
       type: device.device_type,
       temps: [],
@@ -134,8 +309,31 @@ class DeviceManager {
       lastSave: Date.now()
     };
 
+    // Jika broker tidak merespons dalam 6 detik saat inisialisasi, tandai Offline
+    this.connectTimers[uid] = setTimeout(() => {
+      if (this.mqttClients[uid] === client && !client.connected) {
+        const cur = this.brokerStatus[uid];
+        if (cur && cur.status === 'connecting') {
+          this.setBrokerStatus(uid, {
+            online: false,
+            status: 'offline',
+            error: 'Koneksi ke broker timeout',
+            broker: brokerLabel
+          });
+        }
+      }
+    }, 6000);
+
     client.on('connect', async () => {
+      if (this.mqttClients[uid] !== client) return;
+      this.clearConnectTimer(uid);
       console.log(`[Device ${uid}] CONNECTED! Waiting for messages...`);
+      this.setBrokerStatus(uid, {
+        online: true,
+        status: 'online',
+        error: null,
+        broker: brokerLabel
+      });
 
       const currentDevice = this.deviceInfo[uid] || device;
       const topicConfig = getTopicConfig(currentDevice);
@@ -187,9 +385,56 @@ class DeviceManager {
     });
 
     client.on('error', (err) => {
+      if (this.mqttClients[uid] !== client) return;
+      this.clearConnectTimer(uid);
+      const reason = this.formatBrokerError(err);
       if (!err.message.includes('Not authorized')) {
         console.log(`[Device ${uid}] Connection Error: ${err.message}`);
       }
+      this.setBrokerStatus(uid, {
+        online: false,
+        status: 'offline',
+        error: reason,
+        broker: brokerLabel
+      });
+    });
+
+    client.on('offline', () => {
+      if (this.mqttClients[uid] !== client) return;
+      this.clearConnectTimer(uid);
+      const cur = this.brokerStatus[uid];
+      this.setBrokerStatus(uid, {
+        online: false,
+        status: 'offline',
+        error: (cur && cur.error) || 'Broker tidak dapat dijangkau',
+        broker: brokerLabel
+      });
+    });
+
+    client.on('close', () => {
+      if (this.mqttClients[uid] !== client) return;
+      if (!client.connected) {
+        const cur = this.brokerStatus[uid];
+        if (!cur || cur.status !== 'connecting') {
+          this.setBrokerStatus(uid, {
+            online: false,
+            status: 'offline',
+            error: (cur && cur.error) || 'Koneksi broker terputus',
+            broker: brokerLabel
+          });
+        }
+      }
+    });
+
+    client.on('disconnect', () => {
+      if (this.mqttClients[uid] !== client) return;
+      this.clearConnectTimer(uid);
+      this.setBrokerStatus(uid, {
+        online: false,
+        status: 'offline',
+        error: 'Broker memutus koneksi',
+        broker: brokerLabel
+      });
     });
   }
 

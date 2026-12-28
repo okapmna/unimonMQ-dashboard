@@ -2,13 +2,18 @@ const pool = require('../config/db');
 const { matchDeviceConfig } = require('./registry');
 const deviceSettings = require('../services/deviceSettings');
 const fertilityService = require('../services/fertility');
+const batchPresets = require('../services/batchPresets');
 
 const loaders = {
-  incubator: async (device) => {
+  incubator: async (device, userId = null) => {
     const deviceId = typeof device === 'object' ? device.id : device;
 
     // Target tersimpan (terakhir diatur dari dashboard, walau perangkat offline)
     const saved_targets = await deviceSettings.getSettings(deviceId);
+    const batch_presets = await batchPresets.listPresetsForUser(
+      userId,
+      saved_targets ? saved_targets.batch_preset_id : null
+    );
 
     const [logs] = await pool.query(
       "SELECT payload, created_at FROM device_logs WHERE device_id = ? AND JSON_EXTRACT(payload, '$.temp.avg') IS NOT NULL ORDER BY created_at DESC LIMIT 15",
@@ -77,6 +82,7 @@ const loaders = {
 
     return {
       saved_targets,
+      batch_presets,
       chart_labels: chart_labels.reverse(),
       chart_temp_avg: chart_temp_avg.reverse(),
       chart_temp_high: chart_temp_high.reverse(),
@@ -92,12 +98,12 @@ const loaders = {
   },
 };
 
-async function loadDeviceViewData(device) {
+async function loadDeviceViewData(device, userId = null) {
   const config = matchDeviceConfig(device.device_type || 'esp32-inkubator');
   if (!config) return {};
   const loader = loaders[config.key];
   if (!loader) return {};
-  return loader(device);
+  return loader(device, userId);
 }
 
 module.exports = { loadDeviceViewData, loaders };

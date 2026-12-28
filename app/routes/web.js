@@ -7,10 +7,14 @@ const { checkWebAuth } = require('../middleware/auth');
 const pool = require('../src/config/db');
 const { matchDeviceConfig, getDashboardConfig } = require('../src/device-types/registry');
 const { loadDeviceViewData } = require('../src/device-types/loaders');
+const deviceManager = require('../src/services/DeviceManager');
+const notificationService = require('../src/services/notificationService');
 
-// Sidebar: daftar inkubator milik pengguna untuk panel navigasi
+// Sidebar: daftar inkubator milik pengguna & jumlah notifikasi belum dibaca
 router.use(async (req, res, next) => {
     res.locals.is_device_page = req.path.startsWith('/device/');
+    res.locals.unread_notif_count = 0;
+    res.locals.auth_user_id = (req.session && req.session.user_id) ? req.session.user_id : null;
     if (!req.session || !req.session.user_id) return next();
     try {
         const [rows] = await pool.query(`
@@ -29,6 +33,7 @@ router.use(async (req, res, next) => {
                 link: dash ? dash.link : '/device/' + d.device_uid
             };
         });
+        res.locals.unread_notif_count = await notificationService.getUnreadCount(req.session.user_id).catch(() => 0);
     } catch (e) {
         res.locals.sidebar_devices = [];
     }
@@ -39,6 +44,8 @@ router.use(async (req, res, next) => {
 router.get('/', AuthController.renderLogin);
 router.get('/login', (req, res) => res.redirect('/'));
 router.post('/login', AuthController.handleLogin);
+router.get('/register', AuthController.renderRegister);
+router.post('/register', AuthController.handleRegister);
 router.get('/logout', AuthController.logout);
 
 // Protected Routes (Web)
@@ -79,12 +86,13 @@ async function renderDeviceView(req, res, viewName) {
         const viewConfig = typeConfig ? typeConfig.views[viewName] : null;
         if (!viewConfig) return res.redirect('/dashboard');
 
-        const extraData = await loadDeviceViewData(device_data);
+        const extraData = await loadDeviceViewData(device_data, req.session.user_id);
 
         res.render(viewConfig.template, {
             page_title: device_data.name + ' - Control',
             body_class: viewConfig.body_class,
             device_data,
+            broker_status: deviceManager.getBrokerStatus(device_data.device_uid),
             role: device_data.role,
             username: req.session.username,
             userId: req.session.user_id,
@@ -98,6 +106,22 @@ async function renderDeviceView(req, res, viewName) {
 
 router.get('/device/:id', checkWebAuth, (req, res) => renderDeviceView(req, res, 'main'));
 router.get('/device/:id/:view', checkWebAuth, (req, res) => renderDeviceView(req, res, req.params.view));
+
+router.get('/notifications', checkWebAuth, async (req, res) => {
+    try {
+        const notifications = await notificationService.listForUser(req.session.user_id, { limit: 60 });
+        res.render('notifications', {
+            page_title: 'Notifikasi - UNIMQ',
+            body_class: 'bg-cream-bg text-dark-text min-h-screen font-sans selection:bg-accent-green selection:text-white pb-20',
+            username: req.session.username,
+            user_id: req.session.user_id,
+            notifications
+        });
+    } catch (e) {
+        console.error('[notifications page]', e.message);
+        res.redirect('/dashboard');
+    }
+});
 
 router.get('/profile', checkWebAuth, (req, res) => {
     res.render('profile', {

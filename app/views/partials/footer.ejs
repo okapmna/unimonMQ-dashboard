@@ -298,6 +298,27 @@
                 }
             }
 
+            // Delegated handler for logout links (konfirmasi Ya / Tidak)
+            document.addEventListener('click', async (e) => {
+                const logoutLink = e.target.closest('a[href="/logout"]');
+                if (!logoutLink) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof closeAllUiDropdowns === 'function') closeAllUiDropdowns();
+
+                const ok = await window.showConfirm({
+                    title: 'Keluar dari Akun',
+                    message: 'Apakah Anda yakin ingin keluar dari akun ini?',
+                    confirmText: 'Ya',
+                    cancelText: 'Tidak',
+                    danger: true
+                });
+                if (ok) {
+                    if (window.__clearPjaxCache) window.__clearPjaxCache();
+                    window.location.href = '/logout';
+                }
+            });
+
             // Delegated handler for <form data-confirm="..."> & <form data-ajax-device-form>
             document.addEventListener('submit', async (e) => {
                 const form = e.target;
@@ -410,6 +431,164 @@
             });
         </script>
     <% } %>
+    <% if (typeof auth_user_id !== 'undefined' && auth_user_id) { %>
+    <script>
+        (function initWebPwaNotifications() {
+            if (window.UnimonNotify) return;
+
+            let lastSeenId = parseInt(localStorage.getItem('unimq_last_notif_id') || '0', 10) || 0;
+
+            function isSupported() {
+                return ('Notification' in window);
+            }
+
+            function getPermission() {
+                if (!isSupported()) return 'unsupported';
+                return Notification.permission;
+            }
+
+            function isStandalonePwa() {
+                return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            }
+
+            function isIosBrowser() {
+                return /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+            }
+
+            function updateBadges(count) {
+                const n = Math.max(0, parseInt(count, 10) || 0);
+                const text = n > 99 ? '99+' : String(n);
+                ['sidebar-notif-badge', 'dock-notif-badge'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.textContent = text;
+                    el.classList.toggle('hidden', n === 0);
+                });
+                if ('setAppBadge' in navigator) {
+                    if (n > 0) navigator.setAppBadge(n).catch(() => {});
+                    else if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
+                }
+            }
+
+            async function requestPermission() {
+                if (!isSupported()) {
+                    if (isIosBrowser() && !isStandalonePwa()) {
+                        window.showToast('Di iPhone/iPad, tambahkan aplikasi ke Home Screen (Install PWA) dulu untuk mengaktifkan notifikasi.', 'warning', 5000);
+                    } else {
+                        window.showToast('Browser ini belum mendukung notifikasi.', 'warning');
+                    }
+                    return 'unsupported';
+                }
+                const perm = await Notification.requestPermission();
+                if (perm === 'granted') {
+                    window.showToast('Notifikasi Web & PWA berhasil diaktifkan!', 'success');
+                } else if (perm === 'denied') {
+                    window.showToast('Izin notifikasi ditolak. Aktifkan lewat pengaturan situs di browser Anda.', 'warning', 4500);
+                }
+                return perm;
+            }
+
+            async function showNative(notif) {
+                if (!isSupported() || Notification.permission !== 'granted') return false;
+                const title = notif.title || 'UNIMQ';
+                const opts = {
+                    body: notif.message || '',
+                    icon: '/assets/icons/icon-192x192.png',
+                    badge: '/assets/icons/icon-192x192.png',
+                    tag: 'unimq-notif-' + (notif.id || Date.now()),
+                    renotify: true,
+                    vibrate: [150, 80, 150],
+                    data: { url: notif.link || '/notifications' }
+                };
+                try {
+                    if ('serviceWorker' in navigator) {
+                        const reg = await navigator.serviceWorker.ready;
+                        if (reg && reg.showNotification) {
+                            await reg.showNotification(title, opts);
+                            return true;
+                        }
+                    }
+                } catch (e) {}
+                try {
+                    const n = new Notification(title, opts);
+                    n.onclick = () => {
+                        window.focus();
+                        if (notif.link) window.location.href = notif.link;
+                    };
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            async function pollUnread(silent) {
+                try {
+                    const res = await fetch('/api/notifications/unread-count?after_id=' + encodeURIComponent(lastSeenId), {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    updateBadges(data.count || 0);
+
+                    const items = Array.isArray(data.latest) ? data.latest : [];
+                    if (items.length > 0) {
+                        const maxId = Math.max(...items.map(i => Number(i.id) || 0));
+                        const hadSeenBefore = lastSeenId > 0;
+                        lastSeenId = Math.max(lastSeenId, maxId);
+                        localStorage.setItem('unimq_last_notif_id', String(lastSeenId));
+
+                        if (hadSeenBefore && !silent) {
+                            const newest = items[0];
+                            showNative(newest);
+                            if (window.showToast && window.location.pathname !== '/notifications') {
+                                const t = newest.type === 'alert' ? 'error' : (newest.type === 'warning' ? 'warning' : (newest.type === 'success' ? 'success' : 'info'));
+                                window.showToast(newest.title + ': ' + newest.message, t, 4500);
+                            }
+                        }
+                    } else if (lastSeenId === 0) {
+                        // Inisialisasi baseline ID agar notifikasi lama tidak memicu popup ulang
+                        const listRes = await fetch('/api/notifications?limit=1', { credentials: 'same-origin', cache: 'no-store' });
+                        if (listRes.ok) {
+                            const listData = await listRes.json();
+                            if (listData.notifications && listData.notifications[0]) {
+                                lastSeenId = Number(listData.notifications[0].id) || 0;
+                                localStorage.setItem('unimq_last_notif_id', String(lastSeenId));
+                            }
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            window.UnimonNotify = {
+                isSupported,
+                getPermission,
+                isStandalonePwa,
+                isIosBrowser,
+                requestPermission,
+                showNative,
+                updateBadges,
+                refresh: () => pollUnread(true),
+                markSeenId: (id) => {
+                    const num = Number(id) || 0;
+                    if (num > lastSeenId) {
+                        lastSeenId = num;
+                        localStorage.setItem('unimq_last_notif_id', String(lastSeenId));
+                    }
+                }
+            };
+
+            pollUnread(true);
+            setInterval(() => {
+                if (!document.hidden) pollUnread(false);
+            }, 15000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) pollUnread(false);
+            });
+        })();
+    </script>
+    <% } %>
+
     <script>
         if (window.history.replaceState) {
             window.history.replaceState(null, null, window.location.href);

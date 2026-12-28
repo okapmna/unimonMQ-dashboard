@@ -1,9 +1,17 @@
 const pool = require('../config/db');
 
-// Field yang diizinkan disimpan (sinkron dengan perintah MQTT inkubator & constraint unimq_v2)
+// Field perintah hardware yang dikirim ke MQTT inkubator
 const ALLOWED = ['target_temp', 'target_hum', 'fan_speed', 'servo_mode', 'servo_interval'];
+// Field yang juga boleh disimpan ke DB device_settings
+const DB_ALLOWED = [...ALLOWED, 'batch_preset_id'];
 
 function sanitizeValue(key, raw) {
+  if (key === 'batch_preset_id') {
+    if (raw === null || raw === '') return null;
+    const idVal = parseInt(raw, 10);
+    return (Number.isInteger(idVal) && idVal >= 1) ? idVal : undefined;
+  }
+
   const v = parseFloat(raw);
   if (Number.isNaN(v)) return null;
 
@@ -18,7 +26,7 @@ function sanitizeValue(key, raw) {
     }
     case 'fan_speed': {
       const intVal = Math.round(v);
-      return (intVal >= 0 && intVal <= 255) ? intVal : null;
+      return (intVal >= 0 && intVal <= 100) ? intVal : null;
     }
     case 'servo_mode': {
       const intVal = Math.round(v);
@@ -40,8 +48,14 @@ function sanitizeValue(key, raw) {
 async function saveSettings(deviceId, command) {
   if (!command || typeof command !== 'object') return false;
   const updates = {};
-  for (const key of ALLOWED) {
-    if (command[key] === undefined || command[key] === null) continue;
+  for (const key of DB_ALLOWED) {
+    if (command[key] === undefined) continue;
+    if (key === 'batch_preset_id') {
+      const clean = sanitizeValue(key, command[key]);
+      if (clean !== undefined) updates[key] = clean;
+      continue;
+    }
+    if (command[key] === null) continue;
     const clean = sanitizeValue(key, command[key]);
     if (clean === null) continue;
     updates[key] = clean;
@@ -60,11 +74,11 @@ async function saveSettings(deviceId, command) {
   return true;
 }
 
-/** Ambil target tersimpan untuk sebuah device (null bila belum ada) */
+/** Ambil target & status inkubasi tersimpan untuk sebuah device (null bila belum ada) */
 async function getSettings(deviceId) {
   try {
     const [rows] = await pool.query(
-      'SELECT target_temp, target_hum, fan_speed, servo_mode, servo_interval FROM device_settings WHERE device_id = ?',
+      'SELECT batch_preset_id, target_temp, target_hum, fan_speed, servo_mode, servo_interval, incubation_started_at, incubation_days FROM device_settings WHERE device_id = ?',
       [deviceId]
     );
     return rows[0] || null;
@@ -73,7 +87,55 @@ async function getSettings(deviceId) {
   }
 }
 
-/** Susun objek perintah MQTT dari baris tersimpan (skip kolom NULL) */
+/** Mulai atau atur ulang siklus inkubasi untuk sebuah device */
+async function startIncubation(deviceId, { startedAt, incubationDays, batchPresetId = undefined }) {
+  const days = parseInt(incubationDays, 10);
+  if (!Number.isInteger(days) || days < 1 || days > 60) {
+    throw Object.assign(new Error('Durasi inkubasi harus antara 1 - 60 hari'), { statusCode: 400 });
+  }
+  const startDate = startedAt ? new Date(startedAt) : new Date();
+  if (Number.isNaN(startDate.getTime())) {
+    throw Object.assign(new Error('Tanggal mulai inkubasi tidak valid'), { statusCode: 400 });
+  }
+  const mysqlDatetime = startDate.toISOString().slice(0, 19).replace('T', ' ');
+
+  if (batchPresetId !== undefined && batchPresetId !== null) {
+    await pool.query(
+      `INSERT INTO device_settings (device_id, batch_preset_id, incubation_started_at, incubation_days)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         batch_preset_id = VALUES(batch_preset_id),
+         incubation_started_at = VALUES(incubation_started_at),
+         incubation_days = VALUES(incubation_days)`,
+      [deviceId, batchPresetId, mysqlDatetime, days]
+    );
+  } else {
+    await pool.query(
+      `INSERT INTO device_settings (device_id, incubation_started_at, incubation_days)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         incubation_started_at = VALUES(incubation_started_at),
+         incubation_days = VALUES(incubation_days)`,
+      [deviceId, mysqlDatetime, days]
+    );
+  }
+  return { incubation_started_at: startDate.toISOString(), incubation_days: days };
+}
+
+/** Hentikan / selesaikan siklus inkubasi */
+async function stopIncubation(deviceId) {
+  await pool.query(
+    `INSERT INTO device_settings (device_id, incubation_started_at, incubation_days)
+     VALUES (?, NULL, NULL)
+     ON DUPLICATE KEY UPDATE
+       incubation_started_at = NULL,
+       incubation_days = NULL`,
+    [deviceId]
+  );
+  return true;
+}
+
+/** Susun objek perintah MQTT dari baris tersimpan atau payload (skip kolom non-MQTT / NULL) */
 function toCommand(row) {
   if (!row) return null;
   const cmd = {};
@@ -83,4 +145,4 @@ function toCommand(row) {
   return Object.keys(cmd).length > 0 ? cmd : null;
 }
 
-module.exports = { saveSettings, getSettings, toCommand, ALLOWED };
+module.exports = { saveSettings, getSettings, startIncubation, stopIncubation, toCommand, ALLOWED, DB_ALLOWED };
