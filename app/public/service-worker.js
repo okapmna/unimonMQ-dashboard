@@ -1,5 +1,5 @@
-const CACHE_NAME = 'unimon-v4';
-const STATIC_CACHE = 'unimon-static-v4';
+const CACHE_NAME = 'unimon-v5';
+const STATIC_CACHE = 'unimon-static-v5';
 const DYNAMIC_CACHE = 'unimon-dynamic-v2';
 const ASSETS_TO_CACHE = [
     '/assets/images/unimon-logo.png',
@@ -51,6 +51,7 @@ self.addEventListener('fetch', (event) => {
         url.pathname === '/' ||
         url.pathname === '/dashboard' ||
         url.pathname === '/devices' ||
+        url.pathname === '/notifications' ||
         url.pathname === '/profile' ||
         url.pathname.startsWith('/device/');
 
@@ -97,6 +98,54 @@ self.addEventListener('fetch', (event) => {
             }).catch(() => cached);
 
             return cached || fetchPromise;
+        })
+    );
+});
+
+// Web Push & PWA Notification Handlers
+self.addEventListener('push', (event) => {
+    let data = { title: 'UNIMQ', message: 'Ada notifikasi baru dari inkubator.', link: '/notifications' };
+    try {
+        if (event.data) {
+            const parsed = event.data.json();
+            data = { ...data, ...parsed };
+        }
+    } catch (e) {
+        if (event.data) data.message = event.data.text();
+    }
+
+    event.waitUntil(
+        self.registration.showNotification(data.title || 'UNIMQ', {
+            body: data.message || '',
+            icon: '/assets/icons/icon-192x192.png',
+            badge: '/assets/icons/icon-192x192.png',
+            tag: data.tag || 'unimon-notif',
+            renotify: true,
+            vibrate: [150, 80, 150],
+            data: { url: data.link || '/notifications' }
+        })
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetPath = (event.notification.data && event.notification.data.url) || '/notifications';
+    const targetUrl = new URL(targetPath, self.location.origin).href;
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            for (const client of clientList) {
+                if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                    return client.focus().then(() => {
+                        if ('navigate' in client && client.url !== targetUrl) {
+                            return client.navigate(targetUrl).catch(() => {});
+                        }
+                    });
+                }
+            }
+            if (self.clients.openWindow) {
+                return self.clients.openWindow(targetUrl);
+            }
         })
     );
 });

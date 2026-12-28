@@ -19,11 +19,20 @@
         const container = document.getElementById('data-container');
         const deviceId = container.dataset.deviceId;
 
-        const batchPresets = {
-            chicken: { temp: 37.5, hum: 55, infoTemp: "Optimal: 37.2°C - 37.8°C", infoHum: "Optimal: 55% - 60%" },
-            duck: { temp: 37.8, hum: 60, infoTemp: "Optimal: 37.5°C - 38.0°C", infoHum: "Optimal: 60% - 65%" },
-            quail: { temp: 37.7, hum: 50, infoTemp: "Optimal: 37.5°C - 37.8°C", infoHum: "Optimal: 45% - 55%" }
-        };
+        let batchPresetsList = <%- JSON.stringify((typeof batch_presets !== 'undefined' && Array.isArray(batch_presets)) ? batch_presets : []) %>;
+        const batchPresets = {};
+        batchPresetsList.forEach(p => {
+            batchPresets[String(p.id)] = {
+                id: p.id,
+                name: p.name,
+                is_custom: Boolean(p.is_custom),
+                temp: parseFloat(p.target_temp),
+                hum: parseFloat(p.target_hum),
+                incubation_days: parseInt(p.incubation_days, 10) || 21,
+                infoTemp: p.info_temp,
+                infoHum: p.info_hum
+            };
+        });
     </script>
 
     <style>
@@ -43,42 +52,108 @@
     <div class="lg:pl-64">
     <div class="max-w-5xl mx-auto w-full px-3 sm:px-6 md:px-10 pt-6 sm:pt-8 lg:pt-10 pb-28 lg:pb-12">
         <header
-            class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-12 gap-4 sm:gap-6 border-b border-warm-border-dark pb-4 sm:pb-8">
+            class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 sm:mb-8 gap-4 sm:gap-6 border-b border-warm-border-dark pb-4 sm:pb-6">
             <div>
                 <h1 class="text-2xl sm:text-4xl md:text-5xl font-bold text-black leading-tight"><%= device_data.name %></h1>
                 <p class="mt-1 mb-1 sm:mb-2 font-mono text-[10px] sm:text-xs font-medium text-gray-500"><%= device_data.device_uid %></p>
-                <p id="status" class="mt-2 text-xs sm:text-sm font-medium text-orange-600">Status: Connecting...</p>
-            </div>
-            <div class="flex flex-col items-start md:items-end mt-2 md:mt-0">
-                <p class="text-xs font-bold uppercase mb-2">BATCH TYPE</p>
-                <!-- Hidden native select for changeBatchType() compatibility -->
-                <select id="batch-select" onchange="changeBatchType()" class="hidden">
-                    <option value="chicken">Chicken (Ayam)</option>
-                    <option value="duck">Duck (Bebek)</option>
-                    <option value="quail">Quail (Puyuh)</option>
-                </select>
-                <!-- Custom Dropdown -->
-                <div class="ui-dropdown" id="batch-dropdown">
-                    <button type="button" onclick="toggleBatchDropdown(event)" id="batch-dropdown-btn"
-                        class="bg-[#C69C6D] text-black font-bold px-5 py-2 rounded border-[1.5px] border-[#1A1A1A] text-xs sm:text-sm flex items-center gap-2 hover:bg-[#b8885a] transition-colors duration-200">
-                        <span id="batch-dropdown-label" data-dropdown-label>Chicken (Ayam)</span>
-                        <svg id="batch-dropdown-arrow" class="ui-dropdown-arrow w-3.5 h-3.5" fill="none"
-                            stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-                    <div class="ui-dropdown-menu ui-dropdown-sm-right" id="batch-dropdown-menu">
-                        <button type="button" class="ui-dropdown-item is-active" data-value="chicken" data-label="Chicken (Ayam)" onclick="selectBatch('chicken', 'Chicken (Ayam)', this)">Chicken (Ayam)</button>
-                        <button type="button" class="ui-dropdown-item" data-value="duck" data-label="Duck (Bebek)" onclick="selectBatch('duck', 'Duck (Bebek)', this)">Duck (Bebek)</button>
-                        <button type="button" class="ui-dropdown-item" data-value="quail" data-label="Quail (Puyuh)" onclick="selectBatch('quail', 'Quail (Puyuh)', this)">Quail (Puyuh)</button>
-                    </div>
-                </div>
+                <% const _bs = (typeof broker_status !== 'undefined' && broker_status) ? broker_status : { online: false, status: 'connecting', error: null }; %>
+                <p id="status" class="mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold <%= _bs.online ? 'text-green-600' : (_bs.status === 'connecting' ? 'text-orange-600' : 'text-red-600') %>">
+                    <span id="status-dot" class="w-2 h-2 rounded-full shrink-0 <%= _bs.online ? 'bg-green-500' : (_bs.status === 'connecting' ? 'bg-orange-500 animate-pulse' : 'bg-red-500') %>"></span>
+                    <span id="status-text"><%= _bs.online ? 'Broker: Online' : (_bs.status === 'connecting' ? 'Broker: Connecting...' : ('Broker: Offline' + (_bs.error ? ' (' + _bs.error + ')' : ''))) %></span>
+                </p>
             </div>
         </header>
 
+        <%
+            const _presets = (typeof batch_presets !== 'undefined' && Array.isArray(batch_presets)) ? batch_presets : [];
+            const _savedBatchId = (saved_targets && saved_targets.batch_preset_id) ? Number(saved_targets.batch_preset_id) : null;
+            const _activeBatch = _presets.find(p => Number(p.id) === _savedBatchId) || _presets[0] || { id: '', name: 'Pilih Batch', target_temp: 37.5, target_hum: 55, incubation_days: 21, info_temp: 'Optimal: 37.2°C - 37.8°C', info_hum: 'Optimal: 55% - 60%' };
+        %>
+        <!-- Hidden native select for changeBatchType() compatibility -->
+        <select id="batch-select" onchange="changeBatchType()" class="hidden">
+            <% _presets.forEach(p => { %>
+                <option value="<%= p.id %>" <%= Number(p.id) === Number(_activeBatch.id) ? 'selected' : '' %>><%= p.name %></option>
+            <% }) %>
+        </select>
+
+        <!-- KARTU DAY COUNTER + BATCH TYPE & START INKUBASI -->
+        <div id="incubation-card" class="mb-4 sm:mb-8 bg-card-white rounded-md px-4 py-3.5 sm:px-5 sm:py-4 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+                <!-- Kiri: Day Counter -->
+                <div class="min-w-0">
+                    <!-- Status: Belum dimulai -->
+                    <div id="incubation-idle-info" class="<%= (saved_targets && saved_targets.incubation_started_at) ? 'hidden' : 'flex' %> items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-gray-300 shrink-0"></span>
+                        <div class="flex items-baseline gap-2 flex-wrap leading-tight">
+                            <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-dark-text" id="inc-idle-days"><%= _activeBatch.incubation_days || 21 %> Hari</span>
+                            <span class="text-xs font-semibold text-gray-500">Belum dimulai</span>
+                        </div>
+                    </div>
+
+                    <!-- Status: Sedang berjalan -->
+                    <div id="incubation-active-info" class="<%= (saved_targets && saved_targets.incubation_started_at) ? 'flex' : 'hidden' %> items-center gap-2.5 flex-wrap leading-tight">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-dark-text" id="inc-day-counter">Hari ke-1</span>
+                            <span class="text-xs sm:text-sm font-bold text-gray-500" id="inc-total-days">/ <%= _activeBatch.incubation_days || 21 %> hari</span>
+                        </div>
+                        <span id="inc-phase-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-green-100 text-green-800 border border-[#1A1A1A]/75 text-[10px] font-bold uppercase shrink-0">
+                            <span id="inc-phase-dot" class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                            <span id="inc-phase-label">Berjalan</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Kanan: Batch Type di sebelah tombol Start / Atur & Selesai -->
+                <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                    <button type="button" onclick="openBatchPickerModal()" id="batch-dropdown-btn"
+                        class="flex-1 sm:flex-none justify-center bg-[#C69C6D] hover:bg-[#b8885a] text-black font-bold px-3 sm:px-3.5 py-2 rounded border-[1.5px] border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm flex items-center gap-1.5 transition-all duration-150 min-w-0">
+                        <span id="batch-dropdown-label" class="truncate max-w-[120px] sm:max-w-[160px]"><%= _activeBatch.name %></span>
+                        <span id="batch-days-chip" class="text-[10px] sm:text-xs font-mono opacity-80 shrink-0">(<%= _activeBatch.incubation_days || 21 %>h)</span>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                        </svg>
+                    </button>
+
+                    <% if (role !== 'viewer') { %>
+                    <button id="btn-inc-start" type="button" onclick="openIncubationStartModal(false)"
+                        class="<%= (saved_targets && saved_targets.incubation_started_at) ? 'hidden' : 'inline-flex' %> flex-1 sm:flex-none justify-center bg-accent-green hover:bg-[#2e5910] text-white font-bold px-3.5 sm:px-4 py-2 rounded border-[1.5px] border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm transition-all items-center gap-1.5 shrink-0">
+                        <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                        </svg>
+                        <span>Mulai</span>
+                    </button>
+                    <div id="inc-active-actions" class="<%= (saved_targets && saved_targets.incubation_started_at) ? 'flex' : 'hidden' %> items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openIncubationStartModal(true)"
+                            class="px-3 py-2 rounded bg-[#FAF6EE] hover:bg-[#F3EDE5] text-dark-text border-[1.5px] border-[#1A1A1A] text-xs font-bold transition-colors text-center"
+                            title="Atur tanggal mulai">
+                            Atur
+                        </button>
+                        <button type="button" onclick="stopIncubationCycle()"
+                            class="px-3 py-2 rounded bg-red-50 hover:bg-red-100 text-red-600 border-[1.5px] border-red-400 text-xs font-bold transition-colors text-center"
+                            title="Selesaikan siklus inkubasi">
+                            Selesai
+                        </button>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Progress Bar Day Counter (tampil saat inkubasi berjalan) -->
+            <div id="inc-progress-wrap" class="mt-3 pt-3 border-t border-warm-border-soft <%= (saved_targets && saved_targets.incubation_started_at) ? '' : 'hidden' %>">
+                <div class="w-full h-2.5 bg-[#FAF6EE] rounded-sm border-[1.5px] border-[#1A1A1A] overflow-hidden">
+                    <div id="inc-progress-bar" class="h-full bg-accent-green transition-all duration-500" style="width: 5%"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[10px] sm:text-xs text-gray-500 font-medium">
+                    <span>Mulai: <b id="inc-start-date-text" class="text-dark-text">-</b></span>
+                    <span id="inc-progress-pct" class="font-mono font-bold text-accent-green">0%</span>
+                    <span>Est. Menetas: <b id="inc-hatch-date-text" class="text-dark-text">-</b></span>
+                </div>
+            </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 sm:gap-8 md:gap-12">
             <div
-                class="bg-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between hover:shadow-xl hover:-translate-y-0.5 hover:border-warm-border-dark transition-all duration-300">
+                class="bg-card-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex flex-col justify-between">
                 <div
                     class="flex items-center gap-1.5 sm:gap-3 mb-3 sm:mb-6 font-bold uppercase tracking-wide text-[11px] sm:text-base">
                     <svg class="w-4 h-4 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -89,7 +164,7 @@
                 </div>
                 <div class="text-3xl sm:text-[3.5rem] font-bold text-[#386628] mb-3 sm:mb-8 leading-none"><span
                         id="suhu">--</span>°C</div>
-                <div class="border-[1.5px] border-[#1A1A1A]-dark rounded-sm sm:rounded p-2.5 sm:p-4">
+                <div class="border-[1.5px] border-[#1A1A1A] rounded-sm sm:rounded p-2.5 sm:p-4">
                     <div class="flex justify-between items-center">
                         <div>
                             <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -109,7 +184,7 @@
             </div>
 
             <div
-                class="bg-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between hover:shadow-xl hover:-translate-y-0.5 hover:border-warm-border-dark transition-all duration-300">
+                class="bg-card-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex flex-col justify-between">
                 <div
                     class="flex items-center gap-1.5 sm:gap-3 mb-3 sm:mb-6 font-bold uppercase tracking-wide text-[11px] sm:text-base">
                     <svg class="w-4 h-4 sm:w-6 sm:h-6" fill="currentColor" viewBox="0 0 24 24">
@@ -120,7 +195,7 @@
                 </div>
                 <div class="text-3xl sm:text-[3.5rem] font-bold text-[#1E88E5] mb-3 sm:mb-8 leading-none"><span
                         id="kelembapan">--</span>%</div>
-                <div class="border-[1.5px] border-[#1A1A1A]-dark rounded-sm sm:rounded p-2.5 sm:p-4">
+                <div class="border-[1.5px] border-[#1A1A1A] rounded-sm sm:rounded p-2.5 sm:p-4">
                     <div class="flex justify-between items-center">
                         <div>
                             <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -141,7 +216,7 @@
 
             <!-- KARTU GABUNGAN FAN SPEED + SERVO (bisa dibuka/ditutup) -->
             <div
-                class="col-span-2 bg-[#F4F6F0] rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] transition-colors duration-150 transition-all duration-300">
+                class="col-span-2 bg-card-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
                 <!-- Header: klik untuk buka/tutup -->
                 <button type="button" onclick="toggleFanServo()"
                     class="w-full flex items-center justify-between gap-3 mb-3 sm:mb-4 cursor-pointer select-none">
@@ -188,7 +263,7 @@
                             </svg>
                             Fan Speed
                         </p>
-                        <div class="border-[1.5px] border-[#1A1A1A]-dark rounded-sm sm:rounded p-2.5 sm:p-4">
+                        <div class="border-[1.5px] border-[#1A1A1A] rounded-sm sm:rounded p-2.5 sm:p-4">
                             <div class="flex justify-between items-center">
                                 <div>
                                     <p class="text-[8px] sm:text-[0.65rem] font-bold uppercase mb-0.5 sm:mb-1">TARGET</p>
@@ -253,7 +328,7 @@
         </div>
 
         <!-- CAMERA MONITORING WIDGET (ESP32-S3 CAM) -->
-        <div class="mt-6 sm:mt-12 bg-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] transition-colors duration-150 transition-all duration-300">
+        <div class="mt-6 sm:mt-12 bg-card-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
 
             <!-- HEADER KAMERA -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 sm:mb-6 pb-4 border-b border-warm-border-soft">
@@ -267,10 +342,10 @@
                         </svg>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <h2 class="text-sm sm:text-lg font-bold text-gray-900 uppercase tracking-tight leading-tight truncate">Kamera Pemantau Telur</h2>
+                        <h2 class="text-sm sm:text-lg font-bold text-gray-900 uppercase tracking-tight leading-tight truncate">Kamera</h2>
                         <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
                             <span id="inc-cam-status-dot" class="w-2 h-2 rounded-full bg-gray-400 shrink-0"></span>
-                            <p id="inc-cam-status" class="text-[11px] sm:text-xs text-gray-500 truncate">Memeriksa koneksi kamera...</p>
+                            <p id="inc-cam-status" class="text-[11px] sm:text-xs text-gray-500 truncate">Memeriksa...</p>
                             <button type="button" onclick="pingCameraNow()" class="text-gray-400 hover:text-accent-brown p-0.5 rounded transition-colors shrink-0" title="Cek ulang status kamera" aria-label="Cek ulang status kamera">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                             </button>
@@ -356,30 +431,29 @@
                          class="w-full h-full object-contain <%= _latestCam ? '' : 'hidden' %> cursor-pointer transition-transform duration-300 group-hover:scale-[1.02]"
                          onclick="openCurrentPreviewModal()">
                     
-                    <div id="inc-no-photo" class="flex flex-col items-center justify-center p-6 pb-12 text-center <%= _latestCam ? 'hidden' : '' %>">
-                        <div class="w-14 h-14 mb-3 rounded-md bg-[#EFE6D8] border border-[#C69C6D]/45 text-accent-brown flex items-center justify-center">
-                            <svg class="w-7 h-7 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div id="inc-no-photo" class="flex flex-col items-center justify-center p-6 text-center <%= _latestCam ? 'hidden' : '' %>">
+                        <div class="w-12 h-12 mb-2.5 rounded-md bg-[#EFE6D8] border border-[#C69C6D]/45 text-accent-brown flex items-center justify-center">
+                            <svg class="w-6 h-6 stroke-[1.6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
                             </svg>
                         </div>
-                        <p class="font-bold text-sm text-[#1A1A1A]">Belum Ada Foto Terambil</p>
-                        <p class="text-xs text-[#6B5F4E] mt-1 max-w-xs leading-relaxed">Tekan tombol "Ambil Foto" untuk meminta modul ESP32-S3 Cam memotret telur di dalam inkubator.</p>
+                        <p class="font-bold text-sm text-[#1A1A1A]">Belum ada foto</p>
                     </div>
 
                     <!-- Flash overlay -->
                     <div id="inc-capture-flash" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-                    <!-- Info bar overlay -->
-                    <div id="inc-preview-bar" class="absolute bottom-2 left-2 right-2 flex justify-between items-center gap-2 backdrop-blur-sm px-3 py-1.5 rounded-sm text-[10px] sm:text-xs transition-colors duration-200 <%= _latestCam ? 'bg-[#1A1A1A]/75 text-white border border-white/10' : 'bg-[#FFFDF8]/90 text-[#1A1A1A] border border-[#1A1A1A]/15' %>">
+                    <!-- Info bar overlay (hanya tampil saat ada foto) -->
+                    <div id="inc-preview-bar" class="absolute bottom-2 left-2 right-2 <%= _latestCam ? 'flex' : 'hidden' %> justify-between items-center gap-2 backdrop-blur-sm px-3 py-1.5 rounded-sm text-[10px] sm:text-xs transition-colors duration-200 bg-[#1A1A1A]/75 text-white border border-white/10">
                         <span id="inc-photo-time" class="font-mono truncate">
-                            <%= _latestCam ? new Date(_latestCam.captured_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' }) : 'Menunggu pemotretan pertama...' %>
+                            <%= _latestCam ? new Date(_latestCam.captured_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' }) : '' %>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <button id="inc-bbox-toggle" onclick="event.stopPropagation(); toggleBBox()" class="hidden text-[10px] sm:text-xs font-bold text-amber-50 bg-white/10 border border-[#1A1A1A] rounded-sm px-2 py-0.5 hover:bg-accent-brown hover:text-black transition-colors" title="Tampilkan/sembunyikan bounding box hasil analisis">
                                 Bounding Box
                             </button>
-                            <span id="inc-photo-badge" class="text-accent-brown font-bold shrink-0">Live Capture</span>
+                            <span id="inc-photo-badge" class="text-accent-brown font-bold shrink-0">Live</span>
                             <button id="inc-preview-delete" type="button" onclick="event.stopPropagation(); if (latestPhotoId) deleteIncPhoto(latestPhotoId);" class="<%= _latestCam ? '' : 'hidden' %> text-gray-300 hover:text-red-400 p-0.5 transition-colors" title="Hapus Foto">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                             </button>
@@ -388,12 +462,12 @@
                 </div>
 
                 <!-- Mini Galeri Riwayat Foto (1 Kolom) -->
-                <div class="flex flex-col gap-2.5">
+                <div class="flex flex-col gap-2">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500">Riwayat Foto Telur</h3>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500">Riwayat Foto</h3>
                         <span id="inc-photos-count" class="text-[11px] font-semibold text-accent-brown bg-amber-50 px-2 py-0.5 rounded-sm border border-[#1A1A1A]"><%= _recentPhotos.length %> Foto</span>
                     </div>
-                    <div id="inc-recent-grid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1">
+                    <div id="inc-recent-grid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-0.5">
                         <% if (_recentPhotos && _recentPhotos.length > 0) { %>
                             <% _recentPhotos.forEach((p, idx) => { %>
                                 <div id="inc-thumb-<%= p.id %>"
@@ -409,22 +483,20 @@
                                 </div>
                             <% }) %>
                         <% } else { %>
-                            <div id="inc-empty-thumbs" class="col-span-3 py-6 text-center text-[11px] text-[#8B7D6B] bg-[#FAF6EE] border border-dashed border-[#C69C6D]/60 rounded">
-                                Belum ada riwayat foto
+                            <div id="inc-empty-thumbs" class="col-span-3 py-5 text-center text-xs text-[#8B7D6B] bg-[#FAF6EE] border border-dashed border-[#C69C6D]/60 rounded">
+                                Belum ada foto
                             </div>
                         <% } %>
                     </div>
-                    <p id="inc-capture-msg" class="text-[11px] text-gray-500 mt-1 italic">
-                        ESP32-S3 Cam memotret kondisi telur saat tombol ditekan dan menyimpannya di sini.
-                    </p>
+                    <p id="inc-capture-msg" class="hidden text-[11px] text-gray-500 italic"></p>
                 </div>
             </div>
 
             <!-- HASIL ANALISIS FERTILITAS TELUR -->
-            <div id="inc-fertility-panel" class="mt-6 rounded border-[1.5px] border-[#1A1A1A] bg-gray-50 p-4 sm:p-5 hidden">
+            <div id="inc-fertility-panel" class="mt-5 rounded border-[1.5px] border-[#1A1A1A] bg-gray-50 p-4 hidden">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-bold text-gray-900 uppercase tracking-tight">Hasil Analisis Fertilitas</h3>
+                        <h3 class="text-xs sm:text-sm font-bold text-gray-900 uppercase tracking-tight">Analisis Fertilitas</h3>
                         <p id="inc-fertility-status" class="text-xs text-gray-500 mt-0.5">Belum dianalisis</p>
                     </div>
                     <div class="flex items-center gap-3">
@@ -454,7 +526,7 @@
 
         <!-- MODAL AMBIL FOTO MANUAL (KAMERA PERANGKAT HP/LAPTOP) -->
         <div id="manual-cam-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-md max-w-lg w-full p-5 sm:p-6 shadow-2xl border-2 border-[#1A1A1A] relative">
+            <div class="bg-white rounded-md max-w-lg w-full p-5 sm:p-6 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative">
                 <button onclick="closeManualCamModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -491,7 +563,7 @@
 
         <!-- MODAL SANDINGKAN KAMERA (PAIRING) -->
         <div id="cam-pair-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-md max-w-md w-full p-6 sm:p-8 shadow-2xl border-2 border-[#1A1A1A] relative">
+            <div class="bg-white rounded-md max-w-md w-full p-6 sm:p-8 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative">
                 <button onclick="closeCamPairModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -541,7 +613,7 @@
 
         <!-- MODAL INFO & PANDUAN MODUL ESP32-S3 CAM UNTUK INKUBATOR INI -->
         <div id="cam-info-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-white rounded-md max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-[#1A1A1A] relative max-h-[90vh] overflow-y-auto">
+            <div class="bg-white rounded-md max-w-lg w-full p-6 sm:p-8 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative max-h-[90vh] overflow-y-auto">
                 <button onclick="closeCamInfoModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -613,9 +685,185 @@
             </div>
         </div>
 
+        <!-- MODAL PILIH BATCH TYPE (FLOATING CENTER) -->
+        <div id="batch-picker-modal" onclick="if (event.target === this) closeBatchPickerModal();"
+            class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-md max-w-md w-full p-5 sm:p-6 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative">
+                <button type="button" onclick="closeBatchPickerModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors" aria-label="Tutup">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <div class="mb-4 pr-8">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-muted-text">Konfigurasi Inkubasi</p>
+                    <h3 class="text-lg sm:text-xl font-bold text-gray-900 mt-0.5">Pilih Batch Type</h3>
+                </div>
+                <div id="batch-picker-items" class="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
+                    <% _presets.forEach(p => { %>
+                        <% const _isAct = Number(p.id) === Number(_activeBatch.id); %>
+                        <div class="flex items-stretch gap-1.5" data-batch-row="<%= p.id %>">
+                            <button type="button"
+                                data-value="<%= p.id %>" data-label="<%= p.name %>"
+                                onclick="selectBatch('<%= p.id %>', this.dataset.label)"
+                                class="flex-1 text-left px-3.5 py-3 rounded border-[1.5px] transition-all flex items-center justify-between gap-3 <%= _isAct ? 'bg-[#C69C6D]/25 border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A]' : 'bg-[#FAF6EE] border-[#1A1A1A]/35 hover:border-[#1A1A1A] hover:bg-[#F3EDE5]' %>">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-bold text-sm text-dark-text truncate"><%= p.name %></span>
+                                        <% if (p.is_custom) { %>
+                                            <span class="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 border border-[#1A1A1A]/50 text-[9px] font-bold uppercase shrink-0">Manual</span>
+                                        <% } %>
+                                    </div>
+                                    <p class="text-[11px] text-gray-600 mt-0.5 font-mono">
+                                        Target: <b><%= parseFloat(p.target_temp).toFixed(1) %>°C</b> • <b><%= Math.round(parseFloat(p.target_hum)) %>%</b> • <b><%= p.incubation_days || 21 %> hari</b>
+                                    </p>
+                                </div>
+                                <% if (_isAct) { %>
+                                    <span class="w-5 h-5 rounded-full bg-accent-green text-white flex items-center justify-center shrink-0">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </span>
+                                <% } %>
+                            </button>
+                            <% if (role !== 'viewer') { %>
+                                <button type="button"
+                                    onclick="openEditBatchModal(<%= p.id %>)"
+                                    class="px-2.5 rounded border-[1.5px] border-blue-300 bg-blue-50 text-blue-600 hover:bg-blue-100 hover:border-blue-500 hover:text-blue-700 transition-colors shrink-0 flex items-center justify-center"
+                                    title="Edit batch" aria-label="Edit batch">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </button>
+                                <button type="button"
+                                    onclick="deleteManualBatch(<%= p.id %>, '<%= p.name.replace(/'/g, "\\'") %>')"
+                                    class="px-2.5 rounded border-[1.5px] border-red-300 bg-red-50 text-red-500 hover:bg-red-100 hover:border-red-500 hover:text-red-700 transition-colors shrink-0 flex items-center justify-center"
+                                    title="Hapus batch" aria-label="Hapus batch">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            <% } %>
+                        </div>
+                    <% }) %>
+                </div>
+                <% if (role !== 'viewer') { %>
+                    <div class="mt-4 pt-4 border-t border-warm-border-soft">
+                        <button type="button" onclick="openBatchManualModal()"
+                            class="w-full py-2.5 px-4 bg-accent-green hover:bg-[#2e5910] text-white font-bold rounded border-[1.5px] border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                            </svg>
+                            <span>Tambah Batch Manual</span>
+                        </button>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+        <!-- MODAL TAMBAH / EDIT BATCH -->
+        <div id="batch-manual-modal" onclick="if (event.target === this) closeBatchManualModal();" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-md max-w-md w-full p-6 sm:p-8 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative">
+                <button type="button" onclick="closeBatchManualModal()" class="absolute top-5 right-5 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors" aria-label="Tutup">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <div class="mb-5">
+                    <h3 id="batch-manual-modal-title" class="text-xl font-bold text-gray-900">Tambah Batch Manual</h3>
+                    <p id="batch-manual-modal-desc" class="mt-1 text-xs text-gray-500">Simpan konfigurasi suhu &amp; kelembapan kustom untuk digunakan kembali kapan saja.</p>
+                </div>
+                <form id="batch-manual-form" onsubmit="submitManualBatch(event)" class="space-y-4">
+                    <input type="hidden" id="manual-batch-id" value="">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Nama Batch</label>
+                        <input type="text" id="manual-batch-name" required maxlength="100"
+                            placeholder="Cth: Entok / Lovebird / Ayam Kampung"
+                            class="w-full px-3.5 py-2.5 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-sm focus:outline-none focus:border-accent-green">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1.5">Suhu (°C)</label>
+                            <input type="number" id="manual-batch-temp" required min="30" max="40" step="0.1" value="37.5"
+                                class="w-full px-3 py-2.5 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-sm focus:outline-none focus:border-accent-green">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1.5">Lembap (%)</label>
+                            <input type="number" id="manual-batch-hum" required min="0" max="100" step="1" value="55"
+                                class="w-full px-3 py-2.5 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-sm focus:outline-none focus:border-accent-green">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1.5">Durasi (Hari)</label>
+                            <input type="number" id="manual-batch-days" required min="1" max="60" step="1" value="21"
+                                class="w-full px-3 py-2.5 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-sm focus:outline-none focus:border-accent-green">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Suhu Optimal Min–Max (Opsional)</label>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="manual-batch-tmin" min="30" max="40" step="0.1" placeholder="37.2"
+                                    class="w-full px-2.5 py-2 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-xs focus:outline-none focus:border-accent-green">
+                                <span class="text-xs text-gray-400">-</span>
+                                <input type="number" id="manual-batch-tmax" min="30" max="40" step="0.1" placeholder="37.8"
+                                    class="w-full px-2.5 py-2 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-xs focus:outline-none focus:border-accent-green">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Kelembapan Min–Max (Opsional)</label>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="manual-batch-hmin" min="0" max="100" step="1" placeholder="55"
+                                    class="w-full px-2.5 py-2 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-xs focus:outline-none focus:border-accent-green">
+                                <span class="text-xs text-gray-400">-</span>
+                                <input type="number" id="manual-batch-hmax" min="0" max="100" step="1" placeholder="60"
+                                    class="w-full px-2.5 py-2 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-xs focus:outline-none focus:border-accent-green">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-2 flex gap-2.5">
+                        <button type="button" onclick="closeBatchManualModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded text-xs transition-colors">
+                            Batal
+                        </button>
+                        <button type="submit" id="btn-save-manual-batch" class="flex-1 py-2.5 px-4 bg-accent-green hover:bg-[#2e5910] text-white font-bold rounded border-[1.5px] border-[#1A1A1A] text-xs transition-colors">
+                            Simpan &amp; Terapkan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL MULAI / ATUR SIKLUS INKUBASI -->
+        <div id="incubation-start-modal" onclick="if (event.target === this) closeIncubationStartModal();" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-md max-w-md w-full p-6 sm:p-7 shadow-[6px_6px_0_#1A1A1A] border-2 border-[#1A1A1A] relative">
+                <button type="button" onclick="closeIncubationStartModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1 rounded-sm hover:bg-gray-100 transition-colors" aria-label="Tutup">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <div class="mb-5 pr-6">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-muted-text">Day Counter</p>
+                    <h3 id="inc-modal-title" class="text-xl font-bold text-gray-900 mt-0.5">Mulai Siklus Inkubasi</h3>
+                    <p class="mt-1 text-xs text-gray-500">Hitung otomatis hari inkubasi dan estimasi tanggal menetas.</p>
+                </div>
+                <form onsubmit="submitStartIncubation(event)" class="space-y-4">
+                    <div class="p-3 bg-amber-50 rounded border border-[#1A1A1A]/50 flex items-center justify-between gap-2 text-xs">
+                        <span class="font-semibold text-gray-600">Batch Aktif</span>
+                        <span id="inc-modal-batch-info" class="font-bold text-dark-text">Chicken (Ayam) • 21 hari</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Tanggal Mulai Inkubasi</label>
+                        <input type="date" id="inc-input-start-date" required oninput="updateIncubationModalPreview()"
+                            class="w-full px-3.5 py-2.5 bg-gray-50 border-[1.5px] border-[#1A1A1A] rounded text-sm focus:outline-none focus:border-accent-green">
+                    </div>
+                    <div class="p-3 bg-[#FAF6EE] rounded border border-[#1A1A1A]/50 text-xs text-dark-text">
+                        <p id="inc-modal-preview" class="font-semibold">Hari ke-1 dari 21 hari</p>
+                    </div>
+                    <div class="pt-1 flex gap-2.5">
+                        <button type="button" onclick="closeIncubationStartModal()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded text-xs transition-colors">
+                            Batal
+                        </button>
+                        <button type="submit" id="btn-submit-incubation" class="flex-1 py-2.5 px-4 bg-accent-green hover:bg-[#2e5910] text-white font-bold rounded border-[1.5px] border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] text-xs transition-colors">
+                            Mulai Inkubasi
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- KARTU GABUNGAN TEMPERATURE + HUMIDITY HISTORY (bisa dibuka/ditutup) -->
         <div
-            class="mt-6 sm:mt-12 bg-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] transition-colors duration-150 transition-all duration-300">
+            class="mt-6 sm:mt-12 bg-card-white rounded-md p-4 sm:p-8 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
             <!-- Header: klik untuk buka/tutup -->
             <button type="button" onclick="toggleHistory()"
                 class="w-full flex items-center justify-between gap-3 cursor-pointer select-none">
@@ -717,9 +965,12 @@
     <script>
         const savedTargets = <%- JSON.stringify(saved_targets || null) %>;
         const _num = (v, def) => (v !== null && v !== undefined && !Number.isNaN(parseFloat(v))) ? parseFloat(v) : def;
+        let currentBatchPresetId = (savedTargets && savedTargets.batch_preset_id) ? Number(savedTargets.batch_preset_id) : (batchPresetsList[0] ? Number(batchPresetsList[0].id) : null);
         let currentTargetTemp = _num(savedTargets && savedTargets.target_temp, 37.5);
         let currentTargetHum = _num(savedTargets && savedTargets.target_hum, 55);
         let currentTargetFan = _num(savedTargets && savedTargets.fan_speed, 50);
+        let currentIncubationStartedAt = (savedTargets && savedTargets.incubation_started_at) ? savedTargets.incubation_started_at : null;
+        let currentIncubationDays = (savedTargets && savedTargets.incubation_days) ? parseInt(savedTargets.incubation_days, 10) : null;
         const userRole = container.dataset.role;
         const isViewer = userRole === 'viewer';
 
@@ -930,12 +1181,11 @@
         });
 
         socket.on('connect', () => {
-            updateStatus('Connected (Online)', 'text-green-600');
             socket.emit('join-device', deviceId);
         });
 
         socket.on('disconnect', () => {
-            updateStatus('Disconnected!', 'text-red-600');
+            applyBrokerStatus({ online: false, status: 'offline', error: 'Koneksi server terputus' });
         });
 
         socket.on('joined', (id) => {
@@ -945,8 +1195,24 @@
             }
         });
 
+        socket.on('broker-status', (st) => {
+            if (st && st.deviceId && st.deviceId !== deviceId) return;
+            applyBrokerStatus(st);
+        });
+
+        socket.on('notification', (notif) => {
+            if (!notif) return;
+            if (window.UnimonNotify) {
+                window.UnimonNotify.markSeenId(notif.id);
+                window.UnimonNotify.showNative(notif);
+                window.UnimonNotify.refresh();
+            }
+            const t = notif.type === 'alert' ? 'error' : (notif.type === 'warning' ? 'warning' : (notif.type === 'success' ? 'success' : 'info'));
+            showToast((notif.title ? notif.title + ': ' : '') + (notif.message || ''), t);
+        });
+
         socket.on('connect_error', (err) => {
-            updateStatus('Connection Error', 'text-red-600');
+            applyBrokerStatus({ online: false, status: 'offline', error: 'Gagal terhubung ke server' });
             console.error('Socket Error:', err.message);
         });
 
@@ -1041,47 +1307,532 @@
         }
 
         function changeBatchType() {
-            const settings = batchPresets[document.getElementById('batch-select').value];
+            if (isViewer) return;
+            const selectedId = String(document.getElementById('batch-select').value);
+            const settings = batchPresets[selectedId];
             if (settings) {
+                currentBatchPresetId = Number(settings.id);
                 currentTargetTemp = settings.temp;
                 currentTargetHum = settings.hum;
-                document.getElementById('target-temp').innerText = currentTargetTemp + ' °C';
-                document.getElementById('target-hum').innerText = currentTargetHum + '%';
+                const batchDays = parseInt(settings.incubation_days, 10) || 21;
+                document.getElementById('target-temp').innerText = currentTargetTemp.toFixed(1) + ' °C';
+                document.getElementById('target-hum').innerText = Math.round(currentTargetHum) + '%';
                 document.getElementById('info-optimal-temp').innerText = settings.infoTemp;
                 document.getElementById('info-optimal-hum').innerText = settings.infoHum;
+                updateBatchHeaderChip(settings);
                 sendTargetData();
+
+                // Sinkronkan durasi inkubasi otomatis dengan batch type yang dipilih
+                if (currentIncubationStartedAt) {
+                    currentIncubationDays = batchDays;
+                    renderIncubationCard();
+                    fetch(`/api/devices/${encodeURIComponent(deviceId)}/incubation/start`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            started_at: new Date(currentIncubationStartedAt).toISOString(),
+                            incubation_days: batchDays,
+                            batch_preset_id: currentBatchPresetId
+                        })
+                    }).catch(() => {});
+                } else {
+                    renderIncubationCard();
+                }
             }
+        }
+
+        function updateBatchHeaderChip(settings) {
+            if (!settings) return;
+            const labelEl = document.getElementById('batch-dropdown-label');
+            const daysChipEl = document.getElementById('batch-days-chip');
+            const days = parseInt(settings.incubation_days, 10) || 21;
+            if (labelEl) labelEl.textContent = settings.name;
+            if (daysChipEl) daysChipEl.textContent = `(${days}h)`;
         }
 
         function sendTargetData() {
-            socket.emit('device-control', {
-                deviceId,
-                command: { target_temp: currentTargetTemp, target_hum: currentTargetHum, fan_speed: currentTargetFan }
-            });
-        }
-
-        function updateStatus(text, colorClass) {
-            const s = document.getElementById('status');
-            s.innerText = 'Status: ' + text;
-            s.className = 'mt-2 text-sm font-medium ' + colorClass;
-        }
-
-        // Custom batch dropdown logic (uses unified .ui-dropdown)
-        function toggleBatchDropdown(e) {
-            if (window.toggleUiDropdown) window.toggleUiDropdown('batch-dropdown', e);
-        }
-
-        function selectBatch(value, label, btnEl) {
-            if (window.setUiSelectValue) {
-                window.setUiSelectValue('batch-dropdown', 'batch-select', value);
-            } else {
-                document.getElementById('batch-dropdown-label').textContent = label;
-                document.querySelectorAll('#batch-dropdown-menu .ui-dropdown-item').forEach(btn => btn.classList.remove('is-active'));
-                if (btnEl) btnEl.classList.add('is-active');
-                document.getElementById('batch-select').value = value;
+            const command = {
+                target_temp: currentTargetTemp,
+                target_hum: currentTargetHum,
+                fan_speed: currentTargetFan
+            };
+            if (currentBatchPresetId !== null) {
+                command.batch_preset_id = currentBatchPresetId;
             }
+            socket.emit('device-control', { deviceId, command });
+        }
+
+        function updateStatus(text, colorClass, dotClass) {
+            const s = document.getElementById('status');
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-text');
+            if (s) s.className = 'mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold ' + colorClass;
+            if (dot) dot.className = 'w-2 h-2 rounded-full shrink-0 ' + (dotClass || 'bg-gray-400');
+            if (label) label.innerText = text;
+            else if (s) s.innerText = text;
+        }
+
+        function applyBrokerStatus(st) {
+            if (!st) {
+                updateStatus('Broker: Offline', 'text-red-600', 'bg-red-500');
+                return;
+            }
+            if (st.online === true) {
+                updateStatus('Broker: Online', 'text-green-600', 'bg-green-500');
+            } else if (st.status === 'connecting') {
+                updateStatus('Broker: Connecting...', 'text-orange-600', 'bg-orange-500 animate-pulse');
+            } else {
+                const reason = st.error ? ` (${st.error})` : '';
+                updateStatus('Broker: Offline' + reason, 'text-red-600', 'bg-red-500');
+            }
+        }
+
+        // Floating centered Batch Type modal logic
+        function openBatchPickerModal() {
+            rebuildBatchDropdown(currentBatchPresetId);
+            document.getElementById('batch-picker-modal').classList.remove('hidden');
+        }
+
+        function closeBatchPickerModal() {
+            document.getElementById('batch-picker-modal').classList.add('hidden');
+        }
+
+        function selectBatch(value, label) {
+            if (isViewer) {
+                closeBatchPickerModal();
+                return;
+            }
+            document.getElementById('batch-select').value = value;
+            const labelEl = document.getElementById('batch-dropdown-label');
+            if (labelEl) labelEl.textContent = label;
             changeBatchType();
-            if (window.closeAllUiDropdowns) window.closeAllUiDropdowns();
+            rebuildBatchDropdown(value);
+            closeBatchPickerModal();
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+        }
+
+        function rebuildBatchDropdown(activeId) {
+            const sel = document.getElementById('batch-select');
+            const listEl = document.getElementById('batch-picker-items');
+            const labelEl = document.getElementById('batch-dropdown-label');
+            if (!sel || !listEl) return;
+
+            sel.innerHTML = batchPresetsList.map(p =>
+                `<option value="${p.id}" ${Number(p.id) === Number(activeId) ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+            ).join('');
+
+            if (batchPresetsList.length === 0) {
+                listEl.innerHTML = '<div class="py-8 text-center text-xs text-gray-500 bg-[#FAF6EE] border border-dashed border-[#C69C6D] rounded">Belum ada konfigurasi batch. Klik tombol di bawah untuk menambahkan.</div>';
+                if (labelEl) labelEl.textContent = 'Pilih Batch';
+                return;
+            }
+
+            listEl.innerHTML = batchPresetsList.map(p => {
+                const isActive = Number(p.id) === Number(activeId);
+                const manualBadge = p.is_custom
+                    ? `<span class="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 border border-[#1A1A1A]/50 text-[9px] font-bold uppercase shrink-0">Manual</span>`
+                    : '';
+                const checkBadge = isActive
+                    ? `<span class="w-5 h-5 rounded-full bg-accent-green text-white flex items-center justify-center shrink-0"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>`
+                    : '';
+                const actionBtns = !isViewer ? `
+                    <button type="button"
+                        onclick="openEditBatchModal(${p.id})"
+                        class="px-2.5 rounded border-[1.5px] border-blue-300 bg-blue-50 text-blue-600 hover:bg-blue-100 hover:border-blue-500 hover:text-blue-700 transition-colors shrink-0 flex items-center justify-center"
+                        title="Edit batch" aria-label="Edit batch">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                        </svg>
+                    </button>
+                    <button type="button"
+                        onclick="deleteManualBatch(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}')"
+                        class="px-2.5 rounded border-[1.5px] border-red-300 bg-red-50 text-red-500 hover:bg-red-100 hover:border-red-500 hover:text-red-700 transition-colors shrink-0 flex items-center justify-center"
+                        title="Hapus batch" aria-label="Hapus batch">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                        </svg>
+                    </button>` : '';
+                return `<div class="flex items-stretch gap-1.5" data-batch-row="${p.id}">
+                    <button type="button"
+                        data-value="${p.id}" data-label="${escapeHtml(p.name)}"
+                        onclick="selectBatch('${p.id}', this.dataset.label)"
+                        class="flex-1 text-left px-3.5 py-3 rounded border-[1.5px] transition-all flex items-center justify-between gap-3 ${isActive ? 'bg-[#C69C6D]/25 border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A]' : 'bg-[#FAF6EE] border-[#1A1A1A]/35 hover:border-[#1A1A1A] hover:bg-[#F3EDE5]'}">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-sm text-dark-text truncate">${escapeHtml(p.name)}</span>
+                                ${manualBadge}
+                            </div>
+                            <p class="text-[11px] text-gray-600 mt-0.5 font-mono">
+                                Target: <b>${parseFloat(p.target_temp).toFixed(1)}°C</b> • <b>${Math.round(parseFloat(p.target_hum))}%</b> • <b>${p.incubation_days || 21} hari</b>
+                            </p>
+                        </div>
+                        ${checkBadge}
+                    </button>
+                    ${actionBtns}
+                </div>`;
+            }).join('');
+
+            const activePreset = batchPresetsList.find(p => Number(p.id) === Number(activeId)) || batchPresetsList[0];
+            if (activePreset && labelEl) {
+                labelEl.textContent = activePreset.name;
+            }
+        }
+
+        function openBatchManualModal() {
+            if (isViewer) return;
+            closeBatchPickerModal();
+            document.getElementById('batch-manual-form').reset();
+            document.getElementById('manual-batch-id').value = '';
+            document.getElementById('batch-manual-modal-title').textContent = 'Tambah Batch Manual';
+            document.getElementById('batch-manual-modal-desc').textContent = 'Simpan konfigurasi suhu & kelembapan kustom untuk digunakan kembali kapan saja.';
+            document.getElementById('btn-save-manual-batch').textContent = 'Simpan & Terapkan';
+            document.getElementById('manual-batch-temp').value = currentTargetTemp.toFixed(1);
+            document.getElementById('manual-batch-hum').value = Math.round(currentTargetHum);
+            document.getElementById('manual-batch-days').value = '21';
+            document.getElementById('batch-manual-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('manual-batch-name').focus(), 50);
+        }
+
+        function openEditBatchModal(presetId) {
+            if (isViewer) return;
+            const p = batchPresetsList.find(item => Number(item.id) === Number(presetId));
+            if (!p) return;
+            closeBatchPickerModal();
+            document.getElementById('batch-manual-form').reset();
+            document.getElementById('manual-batch-id').value = String(p.id);
+            document.getElementById('batch-manual-modal-title').textContent = 'Edit Batch';
+            document.getElementById('batch-manual-modal-desc').textContent = 'Perbarui nama, target suhu, kelembapan, atau rentang optimal batch ini.';
+            document.getElementById('btn-save-manual-batch').textContent = 'Simpan Perubahan';
+            document.getElementById('manual-batch-name').value = p.name || '';
+            document.getElementById('manual-batch-temp').value = parseFloat(p.target_temp).toFixed(1);
+            document.getElementById('manual-batch-hum').value = Math.round(parseFloat(p.target_hum));
+            document.getElementById('manual-batch-days').value = parseInt(p.incubation_days, 10) || 21;
+            document.getElementById('manual-batch-tmin').value = p.temp_min !== null && p.temp_min !== undefined ? parseFloat(p.temp_min).toFixed(1) : '';
+            document.getElementById('manual-batch-tmax').value = p.temp_max !== null && p.temp_max !== undefined ? parseFloat(p.temp_max).toFixed(1) : '';
+            document.getElementById('manual-batch-hmin').value = p.hum_min !== null && p.hum_min !== undefined ? Math.round(parseFloat(p.hum_min)) : '';
+            document.getElementById('manual-batch-hmax').value = p.hum_max !== null && p.hum_max !== undefined ? Math.round(parseFloat(p.hum_max)) : '';
+            document.getElementById('batch-manual-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('manual-batch-name').focus(), 50);
+        }
+
+        function closeBatchManualModal() {
+            document.getElementById('batch-manual-modal').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeBatchPickerModal();
+                closeBatchManualModal();
+                closeIncubationStartModal();
+            }
+        });
+
+        // --- INCUBATION CYCLE & DAY COUNTER ---
+        function formatShortIdDate(dateObj) {
+            return dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function toLocalDateInputValue(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function calcIncubationProgress(startedAt, totalDays) {
+            const start = new Date(startedAt);
+            const now = new Date();
+            const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const diffDays = Math.floor((today - startDay) / (24 * 60 * 60 * 1000));
+            const currentDay = Math.max(1, diffDays + 1);
+            const remaining = Math.max(0, totalDays - currentDay);
+            const pct = Math.min(100, Math.max(0, Math.round((currentDay / totalDays) * 100)));
+            const hatchDate = new Date(startDay.getTime() + totalDays * 24 * 60 * 60 * 1000);
+            return { startDay, currentDay, remaining, pct, hatchDate };
+        }
+
+        function renderIncubationCard() {
+            const idleInfo = document.getElementById('incubation-idle-info');
+            const activeInfo = document.getElementById('incubation-active-info');
+            const btnStart = document.getElementById('btn-inc-start');
+            const activeActions = document.getElementById('inc-active-actions');
+            const progressWrap = document.getElementById('inc-progress-wrap');
+            if (!idleInfo || !activeInfo) return;
+
+            const activeBatch = currentBatchPresetId !== null ? batchPresets[String(currentBatchPresetId)] : null;
+            if (activeBatch) {
+                updateBatchHeaderChip(activeBatch);
+            }
+            const idleDaysEl = document.getElementById('inc-idle-days');
+            if (activeBatch && idleDaysEl) {
+                idleDaysEl.textContent = (activeBatch.incubation_days || 21) + ' Hari';
+            }
+
+            if (!currentIncubationStartedAt) {
+                idleInfo.classList.remove('hidden');
+                idleInfo.classList.add('flex');
+                activeInfo.classList.add('hidden');
+                activeInfo.classList.remove('flex');
+                if (progressWrap) progressWrap.classList.add('hidden');
+                if (btnStart) { btnStart.classList.remove('hidden'); btnStart.classList.add('inline-flex'); }
+                if (activeActions) { activeActions.classList.add('hidden'); activeActions.classList.remove('flex'); }
+                return;
+            }
+
+            const totalDays = (activeBatch ? activeBatch.incubation_days : null) || currentIncubationDays || 21;
+            const info = calcIncubationProgress(currentIncubationStartedAt, totalDays);
+
+            idleInfo.classList.add('hidden');
+            idleInfo.classList.remove('flex');
+            activeInfo.classList.remove('hidden');
+            activeInfo.classList.add('flex');
+            if (progressWrap) progressWrap.classList.remove('hidden');
+            if (btnStart) { btnStart.classList.add('hidden'); btnStart.classList.remove('inline-flex'); }
+            if (activeActions) { activeActions.classList.remove('hidden'); activeActions.classList.add('flex'); }
+
+            document.getElementById('inc-day-counter').textContent = `Hari ke-${info.currentDay}`;
+            document.getElementById('inc-total-days').textContent = `/ ${totalDays} hari`;
+            const startEl = document.getElementById('inc-start-date-text');
+            const hatchEl = document.getElementById('inc-hatch-date-text');
+            const pctEl = document.getElementById('inc-progress-pct');
+            const barEl = document.getElementById('inc-progress-bar');
+            if (startEl) startEl.textContent = formatShortIdDate(info.startDay);
+            if (hatchEl) hatchEl.textContent = formatShortIdDate(info.hatchDate);
+            if (pctEl) pctEl.textContent = `${info.pct}%`;
+            if (barEl) {
+                barEl.style.width = `${Math.max(4, info.pct)}%`;
+                barEl.classList.remove('bg-accent-green', 'bg-amber-500');
+            }
+
+            const badge = document.getElementById('inc-phase-badge');
+            const dot = document.getElementById('inc-phase-dot');
+            const phaseLabel = document.getElementById('inc-phase-label');
+
+            badge.classList.remove('bg-green-100', 'text-green-800', 'bg-amber-100', 'text-amber-800', 'bg-yellow-100', 'text-yellow-800');
+            dot.classList.remove('bg-green-500', 'bg-amber-500', 'bg-yellow-500');
+
+            if (info.currentDay >= totalDays) {
+                badge.classList.add('bg-yellow-100', 'text-yellow-800');
+                dot.classList.add('bg-yellow-500');
+                if (barEl) barEl.classList.add('bg-amber-500');
+                phaseLabel.textContent = 'Siap Menetas!';
+            } else if (info.remaining <= 3) {
+                badge.classList.add('bg-amber-100', 'text-amber-800');
+                dot.classList.add('bg-amber-500');
+                if (barEl) barEl.classList.add('bg-amber-500');
+                phaseLabel.textContent = 'Lockdown';
+            } else {
+                badge.classList.add('bg-green-100', 'text-green-800');
+                dot.classList.add('bg-green-500');
+                if (barEl) barEl.classList.add('bg-accent-green');
+                phaseLabel.textContent = 'Berjalan';
+            }
+        }
+
+        function getActiveBatchDays() {
+            const activeBatch = currentBatchPresetId !== null ? batchPresets[String(currentBatchPresetId)] : null;
+            return (activeBatch && activeBatch.incubation_days) ? parseInt(activeBatch.incubation_days, 10) : 21;
+        }
+
+        function openIncubationStartModal(isEdit) {
+            if (isViewer) return;
+            const activeBatch = currentBatchPresetId !== null ? batchPresets[String(currentBatchPresetId)] : null;
+            const batchDays = getActiveBatchDays();
+            const startInput = document.getElementById('inc-input-start-date');
+            const batchInfoEl = document.getElementById('inc-modal-batch-info');
+            const todayStr = toLocalDateInputValue(new Date());
+
+            startInput.max = todayStr;
+            startInput.value = (isEdit && currentIncubationStartedAt)
+                ? toLocalDateInputValue(new Date(currentIncubationStartedAt))
+                : todayStr;
+            if (batchInfoEl) {
+                batchInfoEl.textContent = `${activeBatch ? activeBatch.name : 'Batch'} • ${batchDays} hari`;
+            }
+
+            document.getElementById('inc-modal-title').textContent = isEdit ? 'Atur Tanggal Mulai' : 'Mulai Siklus Inkubasi';
+            document.getElementById('btn-submit-incubation').textContent = isEdit ? 'Simpan Perubahan' : 'Mulai Inkubasi';
+            updateIncubationModalPreview();
+            document.getElementById('incubation-start-modal').classList.remove('hidden');
+        }
+
+        function closeIncubationStartModal() {
+            document.getElementById('incubation-start-modal').classList.add('hidden');
+        }
+
+        function updateIncubationModalPreview() {
+            const startVal = document.getElementById('inc-input-start-date').value;
+            const daysVal = getActiveBatchDays();
+            const previewEl = document.getElementById('inc-modal-preview');
+            if (!startVal || !previewEl) return;
+            const info = calcIncubationProgress(startVal + 'T00:00:00', daysVal);
+            previewEl.textContent = `Saat ini: Hari ke-${info.currentDay} dari ${daysVal} hari • Est. menetas: ${formatShortIdDate(info.hatchDate)}`;
+        }
+
+        async function submitStartIncubation(event) {
+            event.preventDefault();
+            if (isViewer) return;
+            const btn = document.getElementById('btn-submit-incubation');
+            const startDateVal = document.getElementById('inc-input-start-date').value;
+            const daysVal = getActiveBatchDays();
+
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+            try {
+                const startedAtIso = new Date(startDateVal + 'T00:00:00').toISOString();
+                const res = await fetch(`/api/devices/${encodeURIComponent(deviceId)}/incubation/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        started_at: startedAtIso,
+                        incubation_days: daysVal,
+                        batch_preset_id: currentBatchPresetId
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal memulai inkubasi');
+
+                currentIncubationStartedAt = data.incubation_started_at;
+                currentIncubationDays = data.incubation_days;
+                renderIncubationCard();
+                closeIncubationStartModal();
+                showToast('Siklus inkubasi dimulai!', 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal memulai inkubasi', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Mulai Inkubasi';
+            }
+        }
+
+        async function stopIncubationCycle() {
+            if (isViewer) return;
+            const ok = await window.showConfirm({
+                title: 'Selesaikan Siklus Inkubasi',
+                message: 'Hentikan dan reset penghitung hari inkubasi untuk perangkat ini?',
+                confirmText: 'Ya, Selesai',
+                danger: true
+            });
+            if (!ok) return;
+            try {
+                const res = await fetch(`/api/devices/${encodeURIComponent(deviceId)}/incubation/stop`, {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menghentikan inkubasi');
+
+                currentIncubationStartedAt = null;
+                currentIncubationDays = null;
+                renderIncubationCard();
+                showToast('Siklus inkubasi dihentikan', 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal menghentikan inkubasi', 'error');
+            }
+        }
+
+        async function submitManualBatch(event) {
+            event.preventDefault();
+            if (isViewer) return;
+            const editId = document.getElementById('manual-batch-id').value.trim();
+            const isEdit = Boolean(editId);
+            const btn = document.getElementById('btn-save-manual-batch');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            const payload = {
+                name: document.getElementById('manual-batch-name').value.trim(),
+                target_temp: document.getElementById('manual-batch-temp').value,
+                target_hum: document.getElementById('manual-batch-hum').value,
+                incubation_days: document.getElementById('manual-batch-days').value,
+                temp_min: document.getElementById('manual-batch-tmin').value,
+                temp_max: document.getElementById('manual-batch-tmax').value,
+                hum_min: document.getElementById('manual-batch-hmin').value,
+                hum_max: document.getElementById('manual-batch-hmax').value
+            };
+
+            try {
+                const url = isEdit ? `/api/batch-presets/${editId}` : '/api/batch-presets';
+                const method = isEdit ? 'PUT' : 'POST';
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.preset) {
+                    throw new Error(data.error || 'Gagal menyimpan batch');
+                }
+                const p = data.preset;
+                if (isEdit) {
+                    const idx = batchPresetsList.findIndex(item => Number(item.id) === Number(p.id));
+                    if (idx >= 0) batchPresetsList[idx] = p;
+                } else {
+                    batchPresetsList.push(p);
+                }
+                batchPresets[String(p.id)] = {
+                    id: p.id,
+                    name: p.name,
+                    is_custom: Boolean(p.is_custom),
+                    temp: parseFloat(p.target_temp),
+                    hum: parseFloat(p.target_hum),
+                    incubation_days: parseInt(p.incubation_days, 10) || 21,
+                    infoTemp: p.info_temp,
+                    infoHum: p.info_hum
+                };
+
+                if (!isEdit || Number(currentBatchPresetId) === Number(p.id)) {
+                    rebuildBatchDropdown(p.id);
+                    document.getElementById('batch-select').value = String(p.id);
+                    changeBatchType();
+                } else {
+                    rebuildBatchDropdown(currentBatchPresetId);
+                }
+                closeBatchManualModal();
+                showToast(isEdit ? `Batch "${p.name}" berhasil diperbarui` : `Batch "${p.name}" berhasil disimpan & diterapkan`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal menyimpan batch', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = isEdit ? 'Simpan Perubahan' : 'Simpan & Terapkan';
+            }
+        }
+
+        async function deleteManualBatch(presetId, presetName) {
+            if (isViewer) return;
+            const ok = await window.showConfirm({
+                title: 'Hapus Batch Manual',
+                message: `Hapus konfigurasi batch "${presetName}"?`,
+                confirmText: 'Ya, Hapus',
+                danger: true
+            });
+            if (!ok) return;
+
+            try {
+                const res = await fetch(`/api/batch-presets/${presetId}`, {
+                    method: 'DELETE',
+                    credentials: 'same-origin'
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Gagal menghapus batch');
+
+                batchPresetsList = batchPresetsList.filter(p => Number(p.id) !== Number(presetId));
+                delete batchPresets[String(presetId)];
+                if (Number(currentBatchPresetId) === Number(presetId)) {
+                    currentBatchPresetId = batchPresetsList[0] ? Number(batchPresetsList[0].id) : null;
+                }
+                rebuildBatchDropdown(currentBatchPresetId);
+                showToast(`Batch "${presetName}" dihapus`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Gagal menghapus batch', 'error');
+            }
         }
 
         // --- SERVO FUNCTIONS ---
@@ -1188,13 +1939,18 @@
             } catch (e) {}
         })();
 
-        // Tampilkan target tersimpan (dari DB) di UI saat halaman dimuat
+        // Tampilkan target & batch tersimpan (dari DB) di UI saat halaman dimuat
         (function applySavedTargets() {
             document.getElementById('target-temp').innerText = currentTargetTemp.toFixed(1) + ' °C';
             document.getElementById('target-hum').innerText = Math.round(currentTargetHum) + '%';
             document.getElementById('target-fan').innerText = currentTargetFan + '%';
             const fsFan = document.getElementById('fs-summary-fan');
             if (fsFan) fsFan.innerText = currentTargetFan + '%';
+            if (currentBatchPresetId !== null && batchPresets[String(currentBatchPresetId)]) {
+                const activeB = batchPresets[String(currentBatchPresetId)];
+                document.getElementById('info-optimal-temp').innerText = activeB.infoTemp;
+                document.getElementById('info-optimal-hum').innerText = activeB.infoHum;
+            }
             if (savedTargets && savedTargets.servo_mode !== null && savedTargets.servo_mode !== undefined) {
                 currentMode = parseInt(savedTargets.servo_mode);
                 updateModeUI(currentMode);
@@ -1204,6 +1960,7 @@
                 pendingInterval = currentInterval;
                 updateIntervalUI(currentInterval);
             }
+            renderIncubationCard();
         })();
 
         function showToast(msg, type) {
@@ -1255,18 +2012,15 @@
                 frame.classList.toggle('bg-[#1E1B16]', !isEmpty);
             }
             if (bar) {
-                if (isEmpty) {
-                    bar.className = 'absolute bottom-2 left-2 right-2 flex justify-between items-center gap-2 backdrop-blur-sm px-3 py-1.5 rounded-sm text-[10px] sm:text-xs transition-colors duration-200 bg-[#FFFDF8]/90 text-[#1A1A1A] border border-[#1A1A1A]/15';
-                } else {
-                    bar.className = 'absolute bottom-2 left-2 right-2 flex justify-between items-center gap-2 backdrop-blur-sm px-3 py-1.5 rounded-sm text-[10px] sm:text-xs transition-colors duration-200 bg-[#1A1A1A]/75 text-white border border-white/10';
-                }
+                bar.classList.toggle('hidden', isEmpty);
+                bar.classList.toggle('flex', !isEmpty);
             }
             if (photoEl) photoEl.classList.toggle('hidden', isEmpty);
             if (noPhotoEl) noPhotoEl.classList.toggle('hidden', !isEmpty);
             if (delBtn) delBtn.classList.toggle('hidden', isEmpty);
             if (isEmpty) {
-                if (timeEl) timeEl.innerText = 'Menunggu pemotretan pertama...';
-                if (badgeEl) badgeEl.innerText = 'Live Capture';
+                if (timeEl) timeEl.innerText = '';
+                if (badgeEl) badgeEl.innerText = 'Live';
             }
         }
 
@@ -1378,6 +2132,12 @@
             const linkEl = document.getElementById('inc-fertility-annotated-link');
             const retryEl = document.getElementById('inc-fertility-retry');
             if (!panel || !statusEl) return;
+
+            if (!result && !latestPhotoId) {
+                panel.classList.add('hidden');
+                statsEl.classList.add('hidden');
+                return;
+            }
 
             panel.classList.remove('hidden');
             statsEl.classList.add('hidden');
@@ -1980,13 +2740,25 @@
                 iconCam.classList.add('hidden');
                 iconLoading.classList.remove('hidden');
                 text.innerText = 'Mengambil...';
-                if (msgEl) msgEl.innerText = msg || 'ESP32-S3 sedang mengambil gambar...';
+                if (msgEl) {
+                    msgEl.innerText = msg || 'Mengambil gambar...';
+                    msgEl.classList.remove('hidden');
+                }
             } else {
                 btn.disabled = false;
                 btn.classList.remove('opacity-75', 'cursor-not-allowed');
                 iconCam.classList.remove('hidden');
                 iconLoading.classList.add('hidden');
                 text.innerText = 'Ambil Foto';
+                if (msgEl) {
+                    if (msg) {
+                        msgEl.innerText = msg;
+                        msgEl.classList.remove('hidden');
+                    } else {
+                        msgEl.innerText = '';
+                        msgEl.classList.add('hidden');
+                    }
+                }
                 if (msgEl) msgEl.innerText = msg || 'ESP32-S3 Cam memotret kondisi telur saat tombol ditekan dan menyimpannya di sini.';
             }
         }

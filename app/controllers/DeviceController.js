@@ -2,6 +2,7 @@ const pool = require('../src/config/db');
 const crypto = require('crypto');
 const deviceManager = require('../src/services/DeviceManager');
 const { getDashboardConfig, matchDeviceConfig } = require('../src/device-types/registry');
+const { encryptSecret, decryptSecret } = require('../src/utils/crypto');
 
 async function generateDeviceUid() {
     for (let i = 0; i < 10; i++) {
@@ -51,6 +52,7 @@ class DeviceController {
 
             return {
                 ...device,
+                mqtt_password: decryptSecret(device.mqtt_password),
                 id_val: device.device_uid,
                 primary_key: 'device_uid',
                 displayName: device.name || 'Inkubator',
@@ -58,6 +60,7 @@ class DeviceController {
                 badge_color: dashConfig ? dashConfig.badge_color : 'bg-[#FFF8EC] text-accent-brown border border-accent-brown/20',
                 current_icon: dashConfig ? dashConfig.icon : fallbackIcon,
                 filterType: typeConfig ? typeConfig.filterType : 'inkubator',
+                broker_status: deviceManager.getBrokerStatus(device.device_uid),
             };
         });
     }
@@ -137,7 +140,7 @@ class DeviceController {
                 const brokerHost = (req.body.broker_host || req.body.broker_url || '').trim();
                 const brokerPort = parseInt(req.body.broker_port, 10);
                 const mqttUsername = (req.body.mqtt_username ?? req.body.mq_user ?? '').trim() || null;
-                const mqttPassword = (req.body.mqtt_password ?? req.body.mq_pass ?? '').trim() || null;
+                const mqttPassword = encryptSecret((req.body.mqtt_password ?? req.body.mq_pass ?? '').trim() || null);
 
                 if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
                     return sendResult({ type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' }, 400);
@@ -160,7 +163,7 @@ class DeviceController {
                     "INSERT INTO device_users (device_id, user_id, role, shared_by) VALUES (?, ?, 'owner', NULL)",
                     [insertResult.insertId, ownerId]
                 );
-                deviceManager.syncDevices();
+                await deviceManager.syncDevices();
                 return sendResult({ type: 'success', message: 'Berhasil menambah inkubator!' }, 200);
             } else if (req.body.edit_device !== undefined) {
                 const deviceUid = (req.body.edit_device_uid || req.body.edit_device_id || '').trim();
@@ -168,7 +171,7 @@ class DeviceController {
                 const brokerHost = (req.body.edit_broker_host || req.body.edit_broker_url || '').trim();
                 const brokerPort = parseInt(req.body.edit_broker_port, 10);
                 const mqttUsername = (req.body.edit_mqtt_username ?? req.body.edit_mq_user ?? '').trim() || null;
-                const mqttPassword = (req.body.edit_mqtt_password ?? req.body.edit_mq_pass ?? '').trim() || null;
+                const mqttPassword = encryptSecret((req.body.edit_mqtt_password ?? req.body.edit_mq_pass ?? '').trim() || null);
 
                 if (!name || !brokerHost || !Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65535) {
                     return sendResult({ type: 'error', message: 'Nama, Broker Host, dan Port valid (1-65535) wajib diisi!' }, 400);
@@ -195,7 +198,7 @@ class DeviceController {
                     "UPDATE devices SET broker_host = ?, broker_port = ?, mqtt_username = ?, mqtt_password = ? WHERE parent_device_id = ?",
                     [brokerHost, brokerPort, mqttUsername, mqttPassword, device.id]
                 );
-                deviceManager.syncDevices();
+                await deviceManager.syncDevices();
                 return sendResult({ type: 'success', message: 'Berhasil memperbarui inkubator!' }, 200);
             } else if (req.body.btn_hapus_pintar !== undefined) {
                 const { id_hapus_target, nama_kolom_target } = req.body;
@@ -212,7 +215,7 @@ class DeviceController {
                         return sendResult({ type: 'error', message: 'Hanya owner yang bisa hapus inkubator!' }, 403);
                     }
                     await pool.query("DELETE FROM devices WHERE id = ?", [device.id]);
-                    deviceManager.syncDevices();
+                    await deviceManager.syncDevices();
                     return sendResult({ type: 'success', message: 'Berhasil! Inkubator terhapus.' }, 200);
                 }
             }
@@ -220,6 +223,26 @@ class DeviceController {
             return sendResult({ type: 'error', message: 'Action failed: ' + e.message }, 500);
         }
         return sendResult({ type: 'error', message: 'Aksi tidak dikenali.' }, 400);
+    }
+
+    async apiGetBrokerStatus(req, res) {
+        try {
+            const userId = (req.user && req.user.user_id) || (req.session && req.session.user_id);
+            if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+            const [rows] = await pool.query(`
+                SELECT d.device_uid
+                FROM device_users du
+                JOIN devices d ON d.id = du.device_id
+                JOIN device_types t ON t.id = d.device_type_id
+                WHERE du.user_id = ? AND t.code = 'esp32-inkubator'
+            `, [userId]);
+
+            const uids = rows.map(r => r.device_uid);
+            res.json({ statuses: deviceManager.getBrokerStatuses(uids) });
+        } catch (e) {
+            res.status(500).json({ error: 'Failed to fetch broker statuses' });
+        }
     }
 
     async apiGetDevices(req, res) {
@@ -238,7 +261,7 @@ class DeviceController {
                 )
                 WHERE du.user_id = ? AND t.code = 'esp32-inkubator'
             `, [req.user.user_id]);
-            res.json(devices);
+            res.json(devices.map(d => ({ ...d, mqtt_password: decryptSecret(d.mqtt_password) })));
         } catch (e) {
             res.status(500).json({ error: 'Failed to fetch devices' });
         }

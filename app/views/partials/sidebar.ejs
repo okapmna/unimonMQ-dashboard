@@ -3,31 +3,43 @@
 
 <!-- Mobile Floating Dock / Bottom Navbar on /device/ -->
 <% const _isDeviceDock = typeof is_device_page !== 'undefined' && is_device_page; %>
+<% const _unreadNotif = typeof unread_notif_count !== 'undefined' ? Number(unread_notif_count) : 0; %>
 <nav id="mobile-dock" aria-label="Navigasi mobile"
     <% if (_isDeviceDock) { %>
     style="bottom: 0; padding-bottom: max(0.375rem, env(safe-area-inset-bottom));"
-    class="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-warm-border-dark shadow-[0_-4px_16px_rgba(60,42,20,0.08)] rounded-none px-3 sm:px-6 pt-1.5 flex items-center gap-1"
+    class="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-warm-border-dark shadow-[0_-4px_16px_rgba(60,42,20,0.08)] rounded-none px-2 sm:px-6 pt-1.5 flex items-center gap-1"
     <% } else { %>
     style="bottom: max(0.75rem, env(safe-area-inset-bottom));"
-    class="lg:hidden fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[360px] z-40 bg-white/90 backdrop-blur-md border border-warm-border-dark shadow-[0_8px_24px_rgba(60,42,20,0.16)] rounded-md p-1.5 flex items-center gap-1"
+    class="lg:hidden fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-40 bg-white/90 backdrop-blur-md border border-warm-border-dark shadow-[0_8px_24px_rgba(60,42,20,0.16)] rounded-md p-1.5 flex items-center gap-1"
     <% } %>>
     <a href="/dashboard" data-nav="/dashboard" data-pjax
-        class="nav-link dock-dashboard-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
+        class="nav-link dock-dashboard-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
         <svg class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
             <path d="M3 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3zM11 4a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V4zM11 13a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
         </svg>
         <span>Dashboard</span>
     </a>
     <a href="/devices" data-nav="/devices" data-pjax
-        class="nav-link dock-devices-btn flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150"
+        class="nav-link dock-devices-btn flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150"
         aria-label="Kelola perangkat">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
         </svg>
         <span>Kelola</span>
     </a>
+    <a href="/notifications" data-nav="/notifications" data-pjax
+        class="nav-link relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150"
+        aria-label="Notifikasi">
+        <span class="relative inline-flex">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span id="dock-notif-badge" class="<%= _unreadNotif > 0 ? '' : 'hidden' %> absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold leading-4 text-center border border-white"><%= _unreadNotif > 99 ? '99+' : _unreadNotif %></span>
+        </span>
+        <span>Notifikasi</span>
+    </a>
     <a href="/profile" data-nav="/profile" data-pjax
-        class="nav-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
+        class="nav-link flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded text-[11px] font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text active:scale-[0.95] transition-all duration-150">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
         </svg>
@@ -61,6 +73,15 @@
             </svg>
             Kelola
         </a>
+        <a href="/notifications" data-nav="/notifications" data-pjax class="nav-link flex items-center justify-between gap-3 px-3 py-2.5 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
+            <span class="flex items-center gap-3">
+                <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+                Notifikasi
+            </span>
+            <span id="sidebar-notif-badge" class="<%= _unreadNotif > 0 ? '' : 'hidden' %> min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold leading-5 text-center"><%= _unreadNotif > 99 ? '99+' : _unreadNotif %></span>
+        </a>
         <a href="/profile" data-nav="/profile" data-pjax class="nav-link flex items-center gap-3 px-3 py-2.5 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-dark-text transition-colors">
             <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -68,14 +89,6 @@
             Profil
         </a>
     </nav>
-    <div class="px-3 py-3 border-t border-warm-border-soft">
-        <a href="/logout" class="flex items-center gap-3 px-3 py-2.5 rounded text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors">
-            <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Keluar
-        </a>
-    </div>
 </aside>
 
 <script>
@@ -118,7 +131,7 @@
 
     // Instant PJAX navigation + prefetch cache for dock routes
     (function initSmoothDockNav() {
-        const DOCK_ROUTES = ['/dashboard', '/devices', '/profile'];
+        const DOCK_ROUTES = ['/dashboard', '/devices', '/notifications', '/profile'];
         const CACHE_TTL = 30000;
         const pageCache = new Map();
         const inflight = new Map();
