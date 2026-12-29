@@ -73,7 +73,7 @@ class DeviceManager {
         if (prev.online === true && !next.online && next.status === 'offline') {
           notificationService.notifyDeviceUsers(dev.id, {
             type: 'warning',
-            title: `Broker Offline — ${dev.name || uid}`,
+            title: `Broker Offline - ${dev.name || uid}`,
             message: next.error || 'Koneksi ke broker MQTT terputus.',
             link: `/device/${uid}`,
             dedupeKey: `broker-offline:${uid}`,
@@ -82,7 +82,7 @@ class DeviceManager {
         } else if (prev.status === 'offline' && next.online === true) {
           notificationService.notifyDeviceUsers(dev.id, {
             type: 'success',
-            title: `Broker Online — ${dev.name || uid}`,
+            title: `Broker Online - ${dev.name || uid}`,
             message: 'Koneksi ke broker MQTT kembali terhubung.',
             link: `/device/${uid}`,
             dedupeKey: `broker-online:${uid}`,

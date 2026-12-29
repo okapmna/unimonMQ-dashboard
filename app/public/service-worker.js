@@ -45,7 +45,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Dynamic app HTML routes — Network First (always fresh from server)
+    // Dynamic app HTML routes - Network First (always fresh from server)
     const isDynamicPage =
         request.mode === 'navigate' ||
         url.pathname === '/' ||
@@ -70,7 +70,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // CSS / JS assets — Network First so updates appear immediately
+    // CSS / JS assets - Network First so updates appear immediately
     if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
         event.respondWith(
             fetch(request)
@@ -86,7 +86,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Images / icons / manifest — Cache First, update in background
+    // Images / icons / manifest - Cache First, update in background
     event.respondWith(
         caches.match(request).then((cached) => {
             const fetchPromise = fetch(request).then((response) => {

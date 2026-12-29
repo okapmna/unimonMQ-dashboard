@@ -10,7 +10,7 @@ async function checkSensorAlerts(device, data) {
     if (data.sensor_ok === false) {
       await notificationService.notifyDeviceUsers(device.id, {
         type: 'alert',
-        title: `Sensor Bermasalah — ${devName}`,
+        title: `Sensor Bermasalah - ${devName}`,
         message: 'Sensor suhu/kelembapan inkubator melaporkan gangguan.',
         link,
         dedupeKey: `sensor-err:${device.id}`,
@@ -31,7 +31,7 @@ async function checkSensorAlerts(device, data) {
       const high = temp > targetTemp;
       await notificationService.notifyDeviceUsers(device.id, {
         type: 'alert',
-        title: `Suhu ${high ? 'Terlalu Tinggi' : 'Terlalu Rendah'} — ${devName}`,
+        title: `Suhu ${high ? 'Terlalu Tinggi' : 'Terlalu Rendah'} - ${devName}`,
         message: `Suhu saat ini ${temp.toFixed(1)}°C (target ${targetTemp.toFixed(1)}°C).`,
         link,
         dedupeKey: `temp-alert:${device.id}:${high ? 'high' : 'low'}`,
@@ -43,7 +43,7 @@ async function checkSensorAlerts(device, data) {
       const high = hum > targetHum;
       await notificationService.notifyDeviceUsers(device.id, {
         type: 'warning',
-        title: `Kelembapan ${high ? 'Terlalu Tinggi' : 'Terlalu Rendah'} — ${devName}`,
+        title: `Kelembapan ${high ? 'Terlalu Tinggi' : 'Terlalu Rendah'} - ${devName}`,
         message: `Kelembapan saat ini ${Math.round(hum)}% (target ${Math.round(targetHum)}%).`,
         link,
         dedupeKey: `hum-alert:${device.id}:${high ? 'high' : 'low'}`,
