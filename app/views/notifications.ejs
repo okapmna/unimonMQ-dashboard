@@ -160,7 +160,7 @@
                 badge.textContent = (api && api.isIosBrowser() && !api.isStandalonePwa()) ? 'Install PWA' : 'Tidak Didukung';
                 if (desc) {
                     desc.textContent = (api && api.isIosBrowser() && !api.isStandalonePwa())
-                        ? 'Di iOS, klik Share → Add to Home Screen (Install PWA) untuk mengaktifkan notifikasi.'
+                        ? 'Di iOS, klik Share > Add to Home Screen (Install PWA) untuk mengaktifkan notifikasi.'
                         : 'Browser ini tidak mendukung notifikasi native, notifikasi tetap tampil di halaman ini.';
                 }
                 if (enableBtn) enableBtn.classList.add('hidden');
@@ -196,6 +196,7 @@
                     await window.UnimonNotify.showNative(data.notification);
                     window.UnimonNotify.refresh();
                 }
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
                 prependNotificationCard(data.notification);
                 window.showToast('Notifikasi tes terkirim!', 'success');
             } catch (e) {
@@ -209,26 +210,42 @@
             return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
         }
 
-        function prependNotificationCard(n) {
-            const list = document.getElementById('notif-list');
-            const empty = document.getElementById('notif-empty');
-            if (!list) return;
-            if (empty) empty.classList.add('hidden');
+        function buildNotificationCard(n) {
+            const isUnread = !n.is_read;
+            const typeStyles = {
+                alert:   'bg-red-50 text-red-600 border-red-400',
+                warning: 'bg-amber-50 text-amber-700 border-amber-400',
+                success: 'bg-green-50 text-accent-green border-accent-green/60',
+                info:    'bg-[#FFF8EC] text-accent-brown border-[#C69C6D]'
+            };
+            const badgeCls = typeStyles[n.type] || typeStyles.info;
+            let iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+            if (n.type === 'alert' || n.type === 'warning') {
+                iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>';
+            } else if (n.type === 'success') {
+                iconSvg = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+            }
 
             const card = document.createElement('div');
-            card.className = 'notif-item bg-card-white rounded-md p-4 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex items-start justify-between gap-3 transition-opacity';
+            card.className = 'notif-item bg-card-white rounded-md p-4 border-[1.5px] border-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A] flex items-start justify-between gap-3 transition-opacity ' + (isUnread ? '' : 'opacity-75');
             card.setAttribute('data-notif-id', n.id);
-            card.setAttribute('data-unread', '1');
+            card.setAttribute('data-unread', isUnread ? '1' : '0');
+
             const timeStr = new Date(n.created_at || Date.now()).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
             const linkHtml = n.link ? `<a href="${escapeNotifHtml(n.link)}" onclick="markOneRead(${n.id})" class="text-accent-green font-bold hover:underline">Buka &rarr;</a>` : '';
+            const unreadDot = isUnread ? '<span class="notif-unread-dot w-2 h-2 rounded-full bg-red-600 shrink-0"></span>' : '';
+            const readBtn = isUnread
+                ? `<button type="button" onclick="markOneRead(${n.id})" class="notif-read-btn p-1.5 rounded text-accent-green hover:bg-green-50 transition-colors" title="Tandai dibaca" aria-label="Tandai dibaca"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></button>`
+                : '';
+
             card.innerHTML = `
                 <div class="flex items-start gap-3 min-w-0 flex-1">
-                    <div class="w-9 h-9 rounded border-[1.5px] shrink-0 flex items-center justify-center bg-[#FFF8EC] text-accent-brown border-[#C69C6D]">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div class="w-9 h-9 rounded border-[1.5px] shrink-0 flex items-center justify-center ${badgeCls}">
+                        ${iconSvg}
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="notif-unread-dot w-2 h-2 rounded-full bg-red-600 shrink-0"></span>
+                            ${unreadDot}
                             <h4 class="text-sm font-bold text-dark-text leading-snug">${escapeNotifHtml(n.title)}</h4>
                         </div>
                         <p class="text-xs sm:text-sm text-gray-600 mt-1 leading-relaxed">${escapeNotifHtml(n.message)}</p>
@@ -239,11 +256,41 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="markOneRead(${n.id})" class="notif-read-btn p-1.5 rounded text-accent-green hover:bg-green-50 transition-colors" title="Tandai dibaca"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></button>
-                    <button type="button" onclick="deleteNotification(${n.id})" class="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+                    ${readBtn}
+                    <button type="button" onclick="deleteNotification(${n.id})" class="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Hapus" aria-label="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
                 </div>`;
-            list.insertBefore(card, list.firstChild);
+            return card;
         }
+
+        function prependNotificationCard(n) {
+            const list = document.getElementById('notif-list');
+            if (!list || !n) return;
+            if (list.querySelector(`[data-notif-id="${n.id}"]`)) return;
+            list.insertBefore(buildNotificationCard(n), list.firstChild);
+            setNotifFilter(currentNotifFilter);
+        }
+
+        window.refreshNotificationsList = async function refreshNotificationsList() {
+            const list = document.getElementById('notif-list');
+            if (!list) return;
+            try {
+                const res = await fetch('/api/notifications?limit=60', {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = Array.isArray(data.notifications) ? data.notifications : [];
+                const frag = document.createDocumentFragment();
+                items.forEach((n) => frag.appendChild(buildNotificationCard(n)));
+                list.innerHTML = '';
+                list.appendChild(frag);
+                setNotifFilter(currentNotifFilter);
+                if (window.UnimonNotify && typeof data.unread_count === 'number') {
+                    window.UnimonNotify.updateBadges(data.unread_count);
+                }
+            } catch (e) {}
+        };
 
         function setNotifFilter(mode) {
             currentNotifFilter = mode;
@@ -279,6 +326,7 @@
                     if (btn) btn.remove();
                 }
                 if (currentNotifFilter === 'unread') setNotifFilter('unread');
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
                 if (window.UnimonNotify) window.UnimonNotify.refresh();
             } catch (e) {}
         }
@@ -295,6 +343,7 @@
                     if (btn) btn.remove();
                 });
                 if (currentNotifFilter === 'unread') setNotifFilter('unread');
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
                 if (window.UnimonNotify) window.UnimonNotify.updateBadges(0);
                 window.showToast('Semua notifikasi ditandai dibaca', 'success');
             } catch (e) {
@@ -308,6 +357,7 @@
                 const el = document.querySelector(`[data-notif-id="${id}"]`);
                 if (el) el.remove();
                 setNotifFilter(currentNotifFilter);
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
                 if (window.UnimonNotify) window.UnimonNotify.refresh();
             } catch (e) {
                 window.showToast('Gagal menghapus notifikasi', 'error');
@@ -327,6 +377,7 @@
                 const list = document.getElementById('notif-list');
                 if (list) list.innerHTML = '';
                 setNotifFilter(currentNotifFilter);
+                if (window.__clearPjaxCache) window.__clearPjaxCache();
                 if (window.UnimonNotify) window.UnimonNotify.updateBadges(0);
                 window.showToast('Semua notifikasi dihapus', 'success');
             } catch (e) {

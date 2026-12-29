@@ -132,6 +132,7 @@
     // Instant PJAX navigation + prefetch cache for dock routes
     (function initSmoothDockNav() {
         const DOCK_ROUTES = ['/dashboard', '/devices', '/notifications', '/profile'];
+        const NO_CACHE_ROUTES = ['/notifications'];
         const CACHE_TTL = 30000;
         const pageCache = new Map();
         const inflight = new Map();
@@ -181,9 +182,12 @@
         }
 
         function fetchPageHtml(pathname) {
-            const cached = pageCache.get(pathname);
-            if (cached && (Date.now() - cached.ts) < CACHE_TTL) {
-                return Promise.resolve(cached.html);
+            const skipCache = NO_CACHE_ROUTES.includes(pathname);
+            if (!skipCache) {
+                const cached = pageCache.get(pathname);
+                if (cached && (Date.now() - cached.ts) < CACHE_TTL) {
+                    return Promise.resolve(cached.html);
+                }
             }
             if (inflight.has(pathname)) {
                 return inflight.get(pathname);
@@ -199,7 +203,7 @@
                 }
                 return res.text();
             }).then(html => {
-                if (myEpoch === cacheEpoch && html.includes('id="pjax-container"')) {
+                if (!skipCache && myEpoch === cacheEpoch && html.includes('id="pjax-container"')) {
                     pageCache.set(pathname, { html, ts: Date.now() });
                 }
                 if (myEpoch === cacheEpoch) inflight.delete(pathname);
@@ -214,6 +218,7 @@
 
         function prefetchRoute(pathname) {
             if (!canPjaxFromHere() || !DOCK_ROUTES.includes(pathname)) return;
+            if (NO_CACHE_ROUTES.includes(pathname)) return;
             if (pathname === window.location.pathname) return;
             fetchPageHtml(pathname).catch(() => {});
         }

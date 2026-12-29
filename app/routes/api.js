@@ -197,9 +197,15 @@ router.post('/devices/:id/incubation/start', optionalAuth, async (req, res) => {
             incubationDays: incubation_days || 21,
             batchPresetId: batch_preset_id ? parseInt(batch_preset_id, 10) : undefined
         });
+        const elapsedSec = Math.max(0, Math.floor((Date.now() - new Date(result.incubation_started_at).getTime()) / 1000));
+        deviceManager.publish(deviceUid, {
+            inc_days: result.incubation_days,
+            inc_start: true,
+            inc_elapsed_sec: elapsedSec
+        });
         notificationService.notifyDeviceUsers(numericId, {
             type: 'success',
-            title: `Inkubasi Dimulai — ${rows[0].name}`,
+            title: `Inkubasi Dimulai - ${rows[0].name}`,
             message: `Siklus inkubasi (${result.incubation_days} hari) sedang berjalan.`,
             link: `/device/${deviceUid}`,
             dedupeKey: `inc-start:${numericId}`,
@@ -229,6 +235,7 @@ router.post('/devices/:id/incubation/stop', optionalAuth, async (req, res) => {
         if (rows[0].role === 'viewer') return res.status(403).json({ error: 'Viewer tidak dapat menghentikan inkubasi' });
 
         await deviceSettings.stopIncubation(rows[0].id);
+        deviceManager.publish(deviceUid, { inc_start: false });
         res.json({ ok: true });
     } catch (e) {
         res.status(500).json({ error: e.message || 'Gagal menghentikan inkubasi' });

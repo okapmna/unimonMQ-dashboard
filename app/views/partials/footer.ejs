@@ -541,7 +541,9 @@
                         if (hadSeenBefore && !silent) {
                             const newest = items[0];
                             showNative(newest);
-                            if (window.showToast && window.location.pathname !== '/notifications') {
+                            if (window.location.pathname === '/notifications' && typeof window.refreshNotificationsList === 'function') {
+                                window.refreshNotificationsList();
+                            } else if (window.showToast && window.location.pathname !== '/notifications') {
                                 const t = newest.type === 'alert' ? 'error' : (newest.type === 'warning' ? 'warning' : (newest.type === 'success' ? 'success' : 'info'));
                                 window.showToast(newest.title + ': ' + newest.message, t, 4500);
                             }

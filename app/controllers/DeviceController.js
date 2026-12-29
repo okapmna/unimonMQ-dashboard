@@ -4,6 +4,41 @@ const deviceManager = require('../src/services/DeviceManager');
 const { getDashboardConfig, matchDeviceConfig } = require('../src/device-types/registry');
 const { encryptSecret, decryptSecret } = require('../src/utils/crypto');
 
+/**
+ * Normalisasi input Device ID / MAC Address dari form tambah inkubator.
+ * Menerima format:
+ *   - "inc-d4e5f6"              -> "inc-d4e5f6"
+ *   - "d4e5f6"                  -> "inc-d4e5f6"
+ *   - "AA:BB:CC:D4:E5:F6"       -> "inc-d4e5f6" (ambil 3 byte terakhir MAC eFuse ESP32)
+ *   - "AABBCCD4E5F6"            -> "inc-d4e5f6"
+ * Mengembalikan { uid, error }. Jika input kosong, uid = null (akan digenerate otomatis).
+ */
+function normalizeDeviceUidInput(raw) {
+    const cleaned = String(raw || '').trim().toLowerCase();
+    if (!cleaned) return { uid: null, error: null };
+
+    // Format MAC address penuh (dengan atau tanpa ':' / '-')
+    const hexOnly = cleaned.replace(/[:-]/g, '');
+    if (/^[0-9a-f]{12}$/.test(hexOnly)) {
+        return { uid: 'inc-' + hexOnly.slice(-6), error: null };
+    }
+
+    // Format 6 digit hex langsung (3 byte terakhir MAC)
+    if (/^[0-9a-f]{6}$/.test(cleaned)) {
+        return { uid: 'inc-' + cleaned, error: null };
+    }
+
+    // Format device_uid langsung (mis. inc-d4e5f6 atau custom alfanumerik aman)
+    if (/^[a-z0-9][a-z0-9_-]{2,63}$/.test(cleaned)) {
+        return { uid: cleaned, error: null };
+    }
+
+    return {
+        uid: null,
+        error: 'Format Device ID tidak valid! Gunakan contoh: inc-d4e5f6, d4e5f6, atau MAC AA:BB:CC:D4:E5:F6.'
+    };
+}
+
 async function generateDeviceUid() {
     for (let i = 0; i < 10; i++) {
         const candidate = 'inc-' + crypto.randomBytes(3).toString('hex');
@@ -153,7 +188,21 @@ class DeviceController {
                     return sendResult({ type: 'error', message: 'Tipe perangkat esp32-inkubator belum terdaftar di database!' }, 500);
                 }
 
-                const newDeviceUid = await generateDeviceUid();
+                const rawDeviceUid = (req.body.device_uid || req.body.device_id || '').trim();
+                const { uid: parsedUid, error: uidErr } = normalizeDeviceUidInput(rawDeviceUid);
+                if (uidErr) {
+                    return sendResult({ type: 'error', message: uidErr }, 400);
+                }
+
+                let newDeviceUid = parsedUid;
+                if (newDeviceUid) {
+                    const [dupRows] = await pool.query('SELECT 1 FROM devices WHERE device_uid = ? LIMIT 1', [newDeviceUid]);
+                    if (dupRows.length > 0) {
+                        return sendResult({ type: 'error', message: `Device ID "${newDeviceUid}" sudah terdaftar!` }, 409);
+                    }
+                } else {
+                    newDeviceUid = await generateDeviceUid();
+                }
                 const [insertResult] = await pool.query(
                     `INSERT INTO devices (device_uid, device_type_id, name, broker_host, broker_port, mqtt_username, mqtt_password)
                      VALUES (?, ?, ?, ?, ?, ?, ?)`,
